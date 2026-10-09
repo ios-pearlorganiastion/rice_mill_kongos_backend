@@ -16,7 +16,7 @@ def get_current_user(
 ) -> User:
     unauthorized = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Token galat ya expire ho gaya hai",
+        detail="Token is invalid or expired",
     )
     try:
         payload = decode_access_token(creds.credentials)
@@ -35,7 +35,7 @@ def require_roles(*allowed_roles: str):
         if user.role.name not in allowed_roles:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Is kaam ki ijazat nahi hai",
+                detail="You are not allowed to perform this action",
             )
         return user
 
