@@ -1,0 +1,1 @@
+from app.auth import models as auth_models  # noqa: F401
