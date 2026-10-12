@@ -1,13 +1,18 @@
 from fastapi import FastAPI, Depends
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.auth.router import router as auth_router   
+from app.auth.router import router as auth_router
 from app.core.database import get_db
+from app.core.uploads import UPLOAD_ROOT
+from app.staff.checker.router import router as checker_router
 
 app = FastAPI(title="Kognos Rice Mill API")
 
-app.include_router(auth_router)                    
+app.include_router(auth_router)
+app.include_router(checker_router)
+app.mount("/media", StaticFiles(directory=UPLOAD_ROOT), name="media")
 
 
 @app.get("/")

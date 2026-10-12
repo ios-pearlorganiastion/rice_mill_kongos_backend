@@ -17,7 +17,7 @@ def login(data: LoginRequest, db: Session = Depends(get_db)):
     if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Username ya password galat hai",
+            detail="Username ya password is wrong",
         )
     token = create_access_token(user.id, user.role.name)
     return TokenResponse(

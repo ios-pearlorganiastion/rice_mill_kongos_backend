@@ -1,4 +1,9 @@
 import getpass
+import sys
+from pathlib import Path
+
+# Add project root directory to sys.path so 'app' can be found
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app.auth.models import Role, User
 from app.core.database import SessionLocal
