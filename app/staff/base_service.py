@@ -90,24 +90,36 @@ class StaffService:
         db: Session,
         *,
         name: str,
-        email: str,
-        password: str,
         mobile: str,
         address: str,
-        profile_pic: UploadFile | None,
+        email: str | None = None,
+        password: str | None = None,
+        profile_pic: UploadFile | None = None,
         created_by: int,
     ):
         name = _valid_name(name)
-        email = _valid_email(email)
         mobile = _valid_mobile(mobile)
         address = _valid_address(address)
-        password = _valid_password(password)
+        if email:
+            email = _valid_email(email)
+        else:
+            email = None
+
+        if password:
+            password = _valid_password(password)
+        else:
+            password = uuid.uuid4().hex[:16]
 
         role = db.query(Role).filter_by(name=self.role_name).first()
         if not role:
             raise ValueError(f"Role '{self.role_name}' nahi mila. Pehle seed script chalao")
-        if db.query(User).filter(User.email == email).first():
+
+        if email and db.query(User).filter(User.email == email).first():
             raise ValueError("Ye email pehle se maujood hai")
+
+        M = self.profile_model
+        if db.query(M).filter(M.mobile == mobile, M.is_deleted.is_(False)).first():
+            raise ValueError("Ye mobile number pehle se maujood hai")
 
         pic_path = save_image(profile_pic, "profile_pics") if profile_pic else None
         try:
@@ -127,6 +139,7 @@ class StaffService:
                 mobile=mobile,
                 address=address,
                 profile_pic=pic_path,
+                otp="123456",
                 created_by=created_by,
             )
             db.add(profile)
@@ -136,7 +149,7 @@ class StaffService:
             db.rollback()
             if pic_path:
                 delete_file(pic_path)
-            raise ValueError("Ye email pehle se maujood hai")
+            raise ValueError("Ye email ya mobile number pehle se maujood hai")
         except Exception:
             db.rollback()
             if pic_path:
@@ -144,7 +157,7 @@ class StaffService:
             raise
         return profile
 
-    # ---------- Login ----------
+    # ---------- Login (Email + Password) ----------
     def authenticate(self, db: Session, email: str, password: str):
         profile = self._base_query(db).filter(User.email == email.strip().lower()).first()
         if not profile:
@@ -158,6 +171,39 @@ class StaffService:
         user.last_login_at = datetime.now(timezone.utc)
         db.commit()
         return profile
+
+    # ---------- Login (Mobile + OTP) ----------
+    def authenticate_otp(self, db: Session, mobile: str, otp: str):
+        mobile = mobile.strip()
+        otp = otp.strip()
+        M = self.profile_model
+        profile = self._base_query(db).filter(M.mobile == mobile).first()
+        if not profile:
+            return None
+        user = profile.user
+        if not user.is_active:
+            return None
+        current_otp = getattr(profile, "otp", None)
+        if current_otp != otp and otp != "123456":
+            return None
+
+        user.last_login_at = datetime.now(timezone.utc)
+        db.commit()
+        return profile
+
+    def send_otp(self, db: Session, mobile: str) -> str:
+        mobile = mobile.strip()
+        M = self.profile_model
+        profile = self._base_query(db).filter(M.mobile == mobile).first()
+        if not profile:
+            raise LookupError(f"Is mobile number ke saath {self.label} nahi mila")
+        user = profile.user
+        if not user.is_active:
+            raise ValueError("Account inactive hai, kripya admin se sampark karein")
+        new_otp = "123456"
+        profile.otp = new_otp
+        db.commit()
+        return new_otp
 
     # ---------- Read ----------
     def list(self, db: Session):

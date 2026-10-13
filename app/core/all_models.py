@@ -1,2 +1,4 @@
 from app.auth import models as auth_models  # noqa: F401
 from app.staff.checker import models as checker_models  # noqa: F401
+from app.staff.gate_guard import models as gate_guard_models  # noqa: F401
+from app.staff.hr import models as hr_models  # noqa: F401

@@ -6,6 +6,15 @@ class StaffLoginRequest(BaseModel):
     password: str
 
 
+class StaffOtpLoginRequest(BaseModel):
+    mobile: str
+    otp: str
+
+
+class StaffSendOtpRequest(BaseModel):
+    mobile: str
+
+
 class StaffStatusRequest(BaseModel):
     is_active: bool
 
