@@ -4,17 +4,22 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
-load_dotenv(BASE_DIR / ".env")
+load_dotenv(BASE_DIR / ".env", override=True)
 
 
 def _get_required(name: str) -> str:
     value = os.getenv(name)
     if not value:
         raise RuntimeError(f"{name} not found in environment variables")
-    return value
+    return value.strip().strip("'").strip('"')
 
 
 def _normalize_db_url(url: str) -> str:
+    url = url.strip().strip("'").strip('"')
+    if "<" in url or ">" in url:
+        raise RuntimeError(
+            f"Invalid DATABASE_URL: '{url}'. Please provide a valid database URL without '<>' brackets in .env"
+        )
     if url.startswith("postgres://"):
         return url.replace("postgres://", "postgresql+psycopg://", 1)
     if url.startswith("postgresql://") and not url.startswith("postgresql+"):
