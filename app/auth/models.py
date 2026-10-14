@@ -24,6 +24,8 @@ class User(Base, AuditMixin):
     full_name: Mapped[str] = mapped_column(String(100))
     password_hash: Mapped[str] = mapped_column(String(255))
     role_id: Mapped[int] = mapped_column(ForeignKey("roles.id"))
+    mobile: Mapped[str | None] = mapped_column(String(15), unique=True, index=True, nullable=True)
+    otp: Mapped[str | None] = mapped_column(String(10), nullable=True, default="123456")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     must_change_password: Mapped[bool] = mapped_column(Boolean, default=False)
     last_login_at: Mapped[datetime | None] = mapped_column(

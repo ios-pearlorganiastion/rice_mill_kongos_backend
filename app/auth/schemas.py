@@ -6,6 +6,15 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class OtpLoginRequest(BaseModel):
+    mobile: str
+    otp: str
+
+
+class SendOtpRequest(BaseModel):
+    mobile: str
+
+
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
@@ -17,5 +26,7 @@ class UserOut(BaseModel):
     id: int
     username: str
     full_name: str
+    email: str | None = None
+    mobile: str | None = None
     role: str
     is_active: bool
