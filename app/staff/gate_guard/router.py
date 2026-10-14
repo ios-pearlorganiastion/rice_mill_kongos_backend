@@ -66,7 +66,7 @@ def login(data: GateGuardOtpLoginRequest, db: Session = Depends(get_db)):
     if not profile:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Mobile number ya OTP galat hai",
+            detail="Incorrect mobile number or OTP",
         )
     user = profile.user
     token = create_access_token(user.id, user.role.name)
@@ -88,11 +88,11 @@ def send_otp(data: GateGuardSendOtpRequest, db: Session = Depends(get_db)):
         raise _bad_request(e)
     return {
         "detail": f"OTP successfully sent to {data.mobile}",
-        "otp": otp,  # Development / testing convenience ke liye
+        "otp": otp,  # For development / testing convenience
     }
 
 
-# ---------- Gate Guard apni profile ----------
+# ---------- Gate Guard profile ----------
 @router.get("/me", response_model=GateGuardProfileOut)
 def me(
     db: Session = Depends(get_db),
@@ -180,4 +180,4 @@ def remove(
         gate_guard_service.delete(db, user_id, deleted_by=owner.id)
     except LookupError as e:
         raise _not_found(e)
-    return {"detail": "Gate Guard delete ho gaya"}
+    return {"detail": "Gate Guard deleted successfully"}

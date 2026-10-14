@@ -43,7 +43,7 @@ def register(
     owner: User = Depends(require_roles("owner")),
 ):
     if profile_pic is not None and not profile_pic.filename:
-        profile_pic = None  # Swagger kabhi khali file bhejta hai
+        profile_pic = None  # Swagger sometimes sends an empty file
     try:
         profile = checker_service.register(
             db,
@@ -67,7 +67,7 @@ def login(data: CheckerLoginRequest, db: Session = Depends(get_db)):
     if not profile:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Email ya password galat hai",
+            detail="Incorrect email or password",
         )
     user = profile.user
     token = create_access_token(user.id, user.role.name)
@@ -78,7 +78,7 @@ def login(data: CheckerLoginRequest, db: Session = Depends(get_db)):
     )
 
 
-# ---------- Checker apni profile ----------
+# ---------- Checker profile ----------
 @router.get("/me", response_model=CheckerProfileOut)
 def me(
     db: Session = Depends(get_db),
@@ -168,4 +168,4 @@ def remove(
         checker_service.delete(db, user_id, deleted_by=owner.id)
     except LookupError as e:
         raise _not_found(e)
-    return {"detail": "Checker delete ho gaya"}
+    return {"detail": "Checker deleted successfully"}

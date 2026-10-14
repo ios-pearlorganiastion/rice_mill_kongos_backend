@@ -11,6 +11,6 @@ class HRProfile(Base, AuditMixin, StaffProfileMixin):
 
     id: Mapped[int] = mapped_column(primary_key=True)
 
-    # HR ke extra columns yahan aayenge agar zaroorat ho
+    # Extra HR columns go here if needed
 
     user: Mapped["User"] = relationship()

@@ -11,6 +11,6 @@ class GateGuardProfile(Base, AuditMixin, StaffProfileMixin):
 
     id: Mapped[int] = mapped_column(primary_key=True)
 
-    # Gate Guard ke specific columns yahan aayenge (e.g. gate_number, shift)
+    # Specific Gate Guard columns go here (e.g. gate_number, shift)
 
     user: Mapped["User"] = relationship()

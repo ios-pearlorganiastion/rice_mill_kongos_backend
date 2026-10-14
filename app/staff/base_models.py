@@ -10,5 +10,5 @@ class StaffProfileMixin:
 
     @declared_attr
     def user_id(cls) -> Mapped[int]:
-        # unique=True: ek user ka ek hi profile
+        # unique=True: one profile per user
         return mapped_column(ForeignKey("users.id"), unique=True)

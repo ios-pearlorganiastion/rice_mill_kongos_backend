@@ -28,13 +28,13 @@ def _looks_like_image(data: bytes, content_type: str) -> bool:
 def save_image(file: UploadFile, folder: str) -> str:
     ext = ALLOWED_IMAGE_TYPES.get(file.content_type or "")
     if ext is None:
-        raise ValueError("Sirf JPG, PNG ya WEBP images allowed")
+        raise ValueError("Only JPG, PNG, or WEBP images are allowed")
 
     data = file.file.read(MAX_IMAGE_BYTES + 1)
     if len(data) > MAX_IMAGE_BYTES:
         raise ValueError("Image not more than 2 MB ")
     if not _looks_like_image(data, file.content_type):
-        raise ValueError("File sahi image nahi hai")
+        raise ValueError("File is not a valid image")
 
     target_dir = UPLOAD_ROOT / folder
     target_dir.mkdir(parents=True, exist_ok=True)

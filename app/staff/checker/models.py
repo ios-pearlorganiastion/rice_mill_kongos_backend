@@ -11,6 +11,6 @@ class CheckerProfile(Base, AuditMixin, StaffProfileMixin):
 
     id: Mapped[int] = mapped_column(primary_key=True)
 
-    # Checker ke apne extra columns yahan aayenge (client se confirm karke)
+    # Specific Checker columns go here (confirm with client)
 
     user: Mapped["User"] = relationship()

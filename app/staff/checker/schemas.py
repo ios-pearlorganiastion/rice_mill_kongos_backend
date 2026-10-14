@@ -15,7 +15,7 @@ class CheckerStatusRequest(StaffStatusRequest):
 
 
 class CheckerProfileOut(StaffProfileOut):
-    pass  # Checker ke extra output fields yahan
+    pass  # Extra Checker output fields go here
 
 
 class CheckerTokenResponse(StaffTokenBase):
