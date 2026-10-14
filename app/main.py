@@ -1,9 +1,11 @@
 from fastapi import FastAPI, Depends
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.auth.router import router as auth_router
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.uploads import UPLOAD_ROOT
 from app.staff.checker.router import router as checker_router
@@ -11,6 +13,14 @@ from app.staff.gate_guard.router import router as gate_guard_router
 from app.staff.hr.router import router as hr_router
 
 app = FastAPI(title="Kognos Rice Mill API")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 app.include_router(auth_router)
 app.include_router(checker_router)

@@ -31,6 +31,11 @@ class Settings:
     DATABASE_URL: str = _normalize_db_url(_get_required("DATABASE_URL"))
     SECRET_KEY: str = _get_required("SECRET_KEY")
     ACCESS_TOKEN_EXPIRE_MINUTES: int = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60"))
+    CORS_ORIGINS: list[str] = [
+        origin.strip()
+        for origin in os.getenv("CORS_ORIGINS", "*").split(",")
+        if origin.strip()
+    ]
 
 
 settings = Settings()
