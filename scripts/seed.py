@@ -22,6 +22,7 @@ ROLES = [
     ("hr", "HR"),
     ("gate_guard", "Gate Guard"),
     ("godown_incharge", "Godown Incharge"),
+    ("sales_dispatch_incharge", "Sales & Dispatch Incharge"),
 ]
 
 

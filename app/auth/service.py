@@ -22,8 +22,16 @@ def get_user_by_mobile(db: Session, mobile: str) -> User | None:
     from app.staff.gate_guard.models import GateGuardProfile
     from app.staff.godown_incharge.models import GodownInchargeProfile
     from app.staff.hr.models import HRProfile
+    from app.staff.sales_dispatch_incharge.models import SalesDispatchInchargeProfile
 
-    for model in (AccountsProfile, CheckerProfile, HRProfile, GateGuardProfile, GodownInchargeProfile):
+    for model in (
+        AccountsProfile,
+        CheckerProfile,
+        HRProfile,
+        GateGuardProfile,
+        GodownInchargeProfile,
+        SalesDispatchInchargeProfile,
+    ):
         profile = (
             db.query(model)
             .filter(model.mobile == clean_mobile, model.is_deleted.is_(False))

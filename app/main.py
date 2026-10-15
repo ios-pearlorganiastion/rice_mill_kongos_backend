@@ -13,6 +13,7 @@ from app.staff.checker.router import router as checker_router
 from app.staff.gate_guard.router import router as gate_guard_router
 from app.staff.godown_incharge.router import router as godown_incharge_router
 from app.staff.hr.router import router as hr_router
+from app.staff.sales_dispatch_incharge.router import router as sales_dispatch_incharge_router
 
 app = FastAPI(title="Kognos Rice Mill API")
 
@@ -30,6 +31,7 @@ app.include_router(checker_router)
 app.include_router(hr_router)
 app.include_router(gate_guard_router)
 app.include_router(godown_incharge_router)
+app.include_router(sales_dispatch_incharge_router)
 app.mount("/media", StaticFiles(directory=UPLOAD_ROOT), name="media")
 
 
