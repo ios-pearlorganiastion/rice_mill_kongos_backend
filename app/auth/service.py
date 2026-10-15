@@ -17,12 +17,13 @@ def get_user_by_mobile(db: Session, mobile: str) -> User | None:
         return user
 
     # Fallback to staff profiles if mobile is stored there
+    from app.staff.accounts.models import AccountsProfile
     from app.staff.checker.models import CheckerProfile
     from app.staff.gate_guard.models import GateGuardProfile
     from app.staff.godown_incharge.models import GodownInchargeProfile
     from app.staff.hr.models import HRProfile
 
-    for model in (CheckerProfile, HRProfile, GateGuardProfile, GodownInchargeProfile):
+    for model in (AccountsProfile, CheckerProfile, HRProfile, GateGuardProfile, GodownInchargeProfile):
         profile = (
             db.query(model)
             .filter(model.mobile == clean_mobile, model.is_deleted.is_(False))

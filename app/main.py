@@ -8,6 +8,7 @@ from app.auth.router import router as auth_router
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.uploads import UPLOAD_ROOT
+from app.staff.accounts.router import router as accounts_router
 from app.staff.checker.router import router as checker_router
 from app.staff.gate_guard.router import router as gate_guard_router
 from app.staff.godown_incharge.router import router as godown_incharge_router
@@ -24,6 +25,7 @@ app.add_middleware(
 )
 
 app.include_router(auth_router)
+app.include_router(accounts_router)
 app.include_router(checker_router)
 app.include_router(hr_router)
 app.include_router(gate_guard_router)
