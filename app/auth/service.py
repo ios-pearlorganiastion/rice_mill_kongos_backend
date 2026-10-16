@@ -22,6 +22,7 @@ def get_user_by_mobile(db: Session, mobile: str) -> User | None:
     from app.staff.gate_guard.models import GateGuardProfile
     from app.staff.godown_incharge.models import GodownInchargeProfile
     from app.staff.hr.models import HRProfile
+    from app.staff.packaging.models import PackagingProfile
     from app.staff.sales_dispatch_incharge.models import SalesDispatchInchargeProfile
 
     for model in (
@@ -30,6 +31,7 @@ def get_user_by_mobile(db: Session, mobile: str) -> User | None:
         HRProfile,
         GateGuardProfile,
         GodownInchargeProfile,
+        PackagingProfile,
         SalesDispatchInchargeProfile,
     ):
         profile = (
