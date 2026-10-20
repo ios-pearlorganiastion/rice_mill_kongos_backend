@@ -24,6 +24,7 @@ ROLES = [
     ("godown_incharge", "Godown Incharge"),
     ("packaging", "Packaging"),
     ("sales_dispatch_incharge", "Sales & Dispatch Incharge"),
+    ("weighbridge", "Weighbridge Incharge"),
 ]
 
 

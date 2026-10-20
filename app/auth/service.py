@@ -24,6 +24,7 @@ def get_user_by_mobile(db: Session, mobile: str) -> User | None:
     from app.staff.hr.models import HRProfile
     from app.staff.packaging.models import PackagingProfile
     from app.staff.sales_dispatch_incharge.models import SalesDispatchInchargeProfile
+    from app.staff.weighbridge.models import WeighbridgeProfile
 
     for model in (
         AccountsProfile,
@@ -33,6 +34,7 @@ def get_user_by_mobile(db: Session, mobile: str) -> User | None:
         GodownInchargeProfile,
         PackagingProfile,
         SalesDispatchInchargeProfile,
+        WeighbridgeProfile,
     ):
         profile = (
             db.query(model)
