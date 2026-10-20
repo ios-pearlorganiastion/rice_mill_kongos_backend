@@ -1,5 +1,5 @@
 from datetime import datetime
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.auth.deps import require_roles
@@ -136,6 +136,23 @@ def get_gate_pass(
         return gate_inward_service.get_gate_pass(db, token_or_id)
     except LookupError as e:
         raise _not_found(e)
+
+
+@router.get("/inward/{token_or_id}/barcode")
+def get_barcode_image(
+    token_or_id: str,
+    db: Session = Depends(get_db),
+):
+    """
+    Returns the visual Code 128 barcode as an SVG image.
+    Can be used directly in HTML <img src="..."> tags.
+    """
+    try:
+        svg_bytes = gate_inward_service.get_barcode_svg(db, token_or_id)
+    except LookupError as e:
+        raise _not_found(e)
+    return Response(content=svg_bytes, media_type="image/svg+xml")
+
 
 
 @router.get("/inward/{token_or_id}", response_model=GateInwardOut)

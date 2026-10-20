@@ -159,6 +159,7 @@ class GatePassOut(BaseModel):
     status: str
     operator_name: str | None = None
     barcode_data: str
+    barcode_image: str | None = None
     next_step: str = "Proceed to Weighbridge for Gross Weighment"
     instructions: list[str] = [
         "1. Proceed directly to the Weighbridge for Gross Weight recording.",

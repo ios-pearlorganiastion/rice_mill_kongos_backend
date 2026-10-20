@@ -84,8 +84,17 @@ def run_tests():
         assert gate_pass.mill_name == "Kongos Rice Mill"
         assert gate_pass.vehicle_number == test_vnum
         assert gate_pass.barcode_data == entry.gate_token
+        assert gate_pass.barcode_image is not None
+        assert gate_pass.barcode_image.startswith("data:image/svg+xml;base64,")
         assert len(gate_pass.instructions) > 0
-        print(f"PASS: Gate pass formatted successfully: {gate_pass.next_step}")
+        print(f"PASS: Gate pass formatted successfully (Base64 barcode length: {len(gate_pass.barcode_image)} chars)")
+
+        # 6b. Test Direct Barcode SVG generation
+        svg_bytes = gate_inward_service.get_barcode_svg(db, entry.gate_token)
+        assert len(svg_bytes) > 0
+        assert b"<svg" in svg_bytes
+        print(f"PASS: Direct Barcode SVG generated successfully ({len(svg_bytes)} bytes)")
+
 
         # 7. Test List & Search
         entries, total = gate_inward_service.list_inwards(db, search="Ramesh")

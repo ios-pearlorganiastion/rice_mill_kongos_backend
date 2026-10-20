@@ -3,6 +3,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.auth.models import User
+from app.core.barcode import generate_barcode_base64, generate_barcode_svg_bytes
 from app.staff.base_service import StaffService
 from app.staff.gate_guard.models import GateGuardProfile, GateInwardEntry
 from app.staff.gate_guard.schemas import (
@@ -289,7 +290,12 @@ class GateInwardService:
             status=entry.status,
             operator_name=operator_name,
             barcode_data=entry.gate_token,
+            barcode_image=generate_barcode_base64(entry.gate_token),
         )
+
+    def get_barcode_svg(self, db: Session, identifier: str) -> bytes:
+        entry = self.get_by_token_or_id(db, identifier)
+        return generate_barcode_svg_bytes(entry.gate_token)
 
 
 gate_inward_service = GateInwardService()
