@@ -1,3 +1,7 @@
+from datetime import datetime
+from decimal import Decimal
+
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Numeric, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.auth.models import User
@@ -14,3 +18,49 @@ class GateGuardProfile(Base, AuditMixin, StaffProfileMixin):
     # Specific Gate Guard columns go here (e.g. gate_number, shift)
 
     user: Mapped["User"] = relationship()
+
+
+class GateInwardEntry(Base, AuditMixin):
+    __tablename__ = "gate_inward_entries"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    gate_token: Mapped[str] = mapped_column(String(32), unique=True, index=True, nullable=False)
+    arrival_date_time: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True, nullable=False
+    )
+
+    # Vehicle and Transporter Details
+    vehicle_number: Mapped[str] = mapped_column(String(20), index=True, nullable=False)
+    driver_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    driver_mobile: Mapped[str] = mapped_column(String(15), nullable=False)
+    transporter_name: Mapped[str] = mapped_column(String(150), nullable=False)
+
+    # Material Information
+    material_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    material_type_other: Mapped[str | None] = mapped_column(String(100), nullable=True)
+
+    # Source / Vendor Information
+    source_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    source_name: Mapped[str] = mapped_column(String(150), nullable=False)
+    source_location: Mapped[str] = mapped_column(String(255), nullable=False)
+
+    # Documentation & Reference
+    reference_number: Mapped[str | None] = mapped_column(String(100), nullable=True)  # PO / Govt Allocation / Transfer Ref
+    challan_number: Mapped[str | None] = mapped_column(String(100), nullable=True)  # Supplier challan / dispatch doc
+
+    # Quantities
+    expected_quantity: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    expected_quantity_unit: Mapped[str] = mapped_column(String(20), default="Quintals", nullable=False)
+    expected_bags: Mapped[int | None] = mapped_column(nullable=True)
+
+    # Lifecycle & Status
+    status: Mapped[str] = mapped_column(String(30), default="REGISTERED", index=True, nullable=False)
+    remarks: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    # Cancellation audit
+    cancellation_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    cancelled_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+
+    cancelled_by_user: Mapped["User | None"] = relationship("User", foreign_keys=[cancelled_by])
+

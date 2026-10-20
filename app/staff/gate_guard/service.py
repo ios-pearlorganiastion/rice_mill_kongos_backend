@@ -1,5 +1,15 @@
+from datetime import datetime, timezone
+from sqlalchemy import func, or_
+from sqlalchemy.orm import Session
+
+from app.auth.models import User
 from app.staff.base_service import StaffService
-from app.staff.gate_guard.models import GateGuardProfile
+from app.staff.gate_guard.models import GateGuardProfile, GateInwardEntry
+from app.staff.gate_guard.schemas import (
+    GateInwardCreate,
+    GateInwardUpdate,
+    GatePassOut,
+)
 
 gate_guard_service = StaffService(
     role_name="gate_guard",
@@ -7,3 +17,280 @@ gate_guard_service = StaffService(
     username_prefix="gg",
     label="Gate Guard",
 )
+
+
+class GateInwardService:
+    @staticmethod
+    def generate_gate_token(db: Session, target_date: datetime | None = None) -> str:
+        current_dt = target_date or datetime.now(timezone.utc)
+        date_str = current_dt.strftime("%Y%m%d")
+        prefix = f"GIN-{date_str}-"
+
+        # Find the latest token for today
+        latest_entry = (
+            db.query(GateInwardEntry.gate_token)
+            .filter(GateInwardEntry.gate_token.like(f"{prefix}%"))
+            .order_by(GateInwardEntry.id.desc())
+            .first()
+        )
+
+        next_seq = 1
+        if latest_entry and latest_entry[0]:
+            parts = latest_entry[0].split("-")
+            if len(parts) == 3 and parts[2].isdigit():
+                next_seq = int(parts[2]) + 1
+
+        return f"{prefix}{next_seq:04d}"
+
+    def create_inward(
+        self, db: Session, data: GateInwardCreate, user_id: int
+    ) -> GateInwardEntry:
+        # Standardize vehicle registration
+        vehicle_num = data.vehicle_number.strip().upper().replace(" ", "")
+
+        # Check for active inward entry for the same vehicle
+        active_entry = (
+            db.query(GateInwardEntry)
+            .filter(
+                GateInwardEntry.vehicle_number == vehicle_num,
+                GateInwardEntry.status.notin_(["COMPLETED", "CANCELLED"]),
+                GateInwardEntry.is_deleted.is_(False),
+            )
+            .first()
+        )
+        if active_entry:
+            raise ValueError(
+                f"Vehicle '{vehicle_num}' is currently active in the mill under Gate Token '{active_entry.gate_token}' (Status: {active_entry.status}). Complete or cancel the active entry before creating a new one."
+            )
+
+        arrival_time = data.arrival_date_time or datetime.now(timezone.utc)
+        gate_token = self.generate_gate_token(db, target_date=arrival_time)
+
+        entry = GateInwardEntry(
+            gate_token=gate_token,
+            arrival_date_time=arrival_time,
+            vehicle_number=vehicle_num,
+            driver_name=data.driver_name.strip(),
+            driver_mobile=data.driver_mobile.strip(),
+            transporter_name=data.transporter_name.strip(),
+            material_type=data.material_type.value,
+            material_type_other=data.material_type_other.strip() if data.material_type_other else None,
+            source_type=data.source_type.value,
+            source_name=data.source_name.strip(),
+            source_location=data.source_location.strip(),
+            reference_number=data.reference_number.strip() if data.reference_number else None,
+            challan_number=data.challan_number.strip() if data.challan_number else None,
+            expected_quantity=data.expected_quantity,
+            expected_quantity_unit=data.expected_quantity_unit.value,
+            expected_bags=data.expected_bags,
+            remarks=data.remarks.strip() if data.remarks else None,
+            status="REGISTERED",
+        )
+        entry.created_by = user_id
+
+        db.add(entry)
+        db.commit()
+        db.refresh(entry)
+        return entry
+
+    def get_by_id(self, db: Session, entry_id: int) -> GateInwardEntry:
+        entry = (
+            db.query(GateInwardEntry)
+            .filter(
+                GateInwardEntry.id == entry_id,
+                GateInwardEntry.is_deleted.is_(False),
+            )
+            .first()
+        )
+        if not entry:
+            raise LookupError(f"Gate inward entry with ID {entry_id} not found.")
+        return entry
+
+    def get_by_token(self, db: Session, token: str) -> GateInwardEntry:
+        entry = (
+            db.query(GateInwardEntry)
+            .filter(
+                GateInwardEntry.gate_token == token.strip().upper(),
+                GateInwardEntry.is_deleted.is_(False),
+            )
+            .first()
+        )
+        if not entry:
+            raise LookupError(f"Gate inward entry with Token '{token}' not found.")
+        return entry
+
+    def get_by_token_or_id(self, db: Session, identifier: str) -> GateInwardEntry:
+        identifier = identifier.strip()
+        if identifier.isdigit():
+            entry = (
+                db.query(GateInwardEntry)
+                .filter(
+                    GateInwardEntry.id == int(identifier),
+                    GateInwardEntry.is_deleted.is_(False),
+                )
+                .first()
+            )
+            if entry:
+                return entry
+
+        return self.get_by_token(db, identifier)
+
+    def list_inwards(
+        self,
+        db: Session,
+        status: str | None = None,
+        material_type: str | None = None,
+        search: str | None = None,
+        start_date: datetime | None = None,
+        end_date: datetime | None = None,
+        skip: int = 0,
+        limit: int = 50,
+    ) -> tuple[list[GateInwardEntry], int]:
+        query = db.query(GateInwardEntry).filter(GateInwardEntry.is_deleted.is_(False))
+
+        if status:
+            query = query.filter(GateInwardEntry.status == status)
+        if material_type:
+            query = query.filter(GateInwardEntry.material_type == material_type)
+        if start_date:
+            query = query.filter(GateInwardEntry.arrival_date_time >= start_date)
+        if end_date:
+            query = query.filter(GateInwardEntry.arrival_date_time <= end_date)
+
+        if search:
+            pattern = f"%{search.strip()}%"
+            query = query.filter(
+                or_(
+                    GateInwardEntry.gate_token.ilike(pattern),
+                    GateInwardEntry.vehicle_number.ilike(pattern),
+                    GateInwardEntry.driver_name.ilike(pattern),
+                    GateInwardEntry.driver_mobile.ilike(pattern),
+                    GateInwardEntry.transporter_name.ilike(pattern),
+                    GateInwardEntry.source_name.ilike(pattern),
+                    GateInwardEntry.source_location.ilike(pattern),
+                    GateInwardEntry.reference_number.ilike(pattern),
+                    GateInwardEntry.challan_number.ilike(pattern),
+                )
+            )
+
+        total = query.count()
+        entries = query.order_by(GateInwardEntry.arrival_date_time.desc()).offset(skip).limit(limit).all()
+        return entries, total
+
+    def update_inward(
+        self, db: Session, entry_id: int, data: GateInwardUpdate, user_id: int
+    ) -> GateInwardEntry:
+        entry = self.get_by_id(db, entry_id)
+
+        if entry.status != "REGISTERED":
+            raise ValueError(
+                f"Cannot edit Gate Inward entry once it has moved to status '{entry.status}'. Only 'REGISTERED' entries can be edited."
+            )
+
+        if data.vehicle_number is not None:
+            clean_vnum = data.vehicle_number.strip().upper().replace(" ", "")
+            # Check if this new number conflicts with an active entry
+            if clean_vnum != entry.vehicle_number:
+                conflict = (
+                    db.query(GateInwardEntry)
+                    .filter(
+                        GateInwardEntry.vehicle_number == clean_vnum,
+                        GateInwardEntry.status.notin_(["COMPLETED", "CANCELLED"]),
+                        GateInwardEntry.id != entry.id,
+                        GateInwardEntry.is_deleted.is_(False),
+                    )
+                    .first()
+                )
+                if conflict:
+                    raise ValueError(
+                        f"Vehicle '{clean_vnum}' is already active under Gate Token '{conflict.gate_token}'."
+                    )
+            entry.vehicle_number = clean_vnum
+
+        if data.driver_name is not None:
+            entry.driver_name = data.driver_name.strip()
+        if data.driver_mobile is not None:
+            entry.driver_mobile = data.driver_mobile.strip()
+        if data.transporter_name is not None:
+            entry.transporter_name = data.transporter_name.strip()
+        if data.material_type is not None:
+            entry.material_type = data.material_type.value
+        if data.material_type_other is not None:
+            entry.material_type_other = data.material_type_other.strip() or None
+        if data.source_type is not None:
+            entry.source_type = data.source_type.value
+        if data.source_name is not None:
+            entry.source_name = data.source_name.strip()
+        if data.source_location is not None:
+            entry.source_location = data.source_location.strip()
+        if data.reference_number is not None:
+            entry.reference_number = data.reference_number.strip() or None
+        if data.challan_number is not None:
+            entry.challan_number = data.challan_number.strip() or None
+        if data.expected_quantity is not None:
+            entry.expected_quantity = data.expected_quantity
+        if data.expected_quantity_unit is not None:
+            entry.expected_quantity_unit = data.expected_quantity_unit.value
+        if data.expected_bags is not None:
+            entry.expected_bags = data.expected_bags
+        if data.remarks is not None:
+            entry.remarks = data.remarks.strip() or None
+
+        entry.updated_by = user_id
+        db.commit()
+        db.refresh(entry)
+        return entry
+
+    def cancel_inward(
+        self, db: Session, entry_id: int, reason: str, user_id: int
+    ) -> GateInwardEntry:
+        entry = self.get_by_id(db, entry_id)
+
+        if entry.status != "REGISTERED":
+            raise ValueError(
+                f"Cannot cancel inward entry with status '{entry.status}'. Only 'REGISTERED' entries can be cancelled."
+            )
+
+        entry.status = "CANCELLED"
+        entry.cancellation_reason = reason.strip()
+        entry.cancelled_at = datetime.now(timezone.utc)
+        entry.cancelled_by = user_id
+        entry.updated_by = user_id
+
+        db.commit()
+        db.refresh(entry)
+        return entry
+
+    def get_gate_pass(self, db: Session, identifier: str) -> GatePassOut:
+        entry = self.get_by_token_or_id(db, identifier)
+        operator_name = None
+        if entry.created_by:
+            user = db.query(User).filter(User.id == entry.created_by).first()
+            if user:
+                operator_name = user.full_name
+
+        return GatePassOut(
+            gate_token=entry.gate_token,
+            mill_name="Kongos Rice Mill",
+            arrival_date_time=entry.arrival_date_time,
+            vehicle_number=entry.vehicle_number,
+            driver_name=entry.driver_name,
+            driver_mobile=entry.driver_mobile,
+            transporter_name=entry.transporter_name,
+            material_type=entry.material_type,
+            source_type=entry.source_type,
+            source_name=entry.source_name,
+            source_location=entry.source_location,
+            reference_number=entry.reference_number,
+            challan_number=entry.challan_number,
+            expected_quantity=entry.expected_quantity,
+            expected_quantity_unit=entry.expected_quantity_unit,
+            expected_bags=entry.expected_bags,
+            status=entry.status,
+            operator_name=operator_name,
+            barcode_data=entry.gate_token,
+        )
+
+
+gate_inward_service = GateInwardService()
+
