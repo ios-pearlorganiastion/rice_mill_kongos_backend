@@ -1,7 +1,8 @@
 from datetime import datetime
 from decimal import Decimal
 from enum import Enum
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Any
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.staff.base_schemas import (
     StaffOtpLoginRequest,
@@ -69,6 +70,81 @@ class GateInwardStatus(str, Enum):
     CANCELLED = "CANCELLED"
 
 
+def _normalize_material_type(v: Any) -> Any:
+    if isinstance(v, str):
+        cleaned = v.strip().lower().replace("_", " ").replace("-", " ")
+        mapping = {
+            "paddy": MaterialType.PADDY,
+            "dhaan": MaterialType.PADDY,
+            "wheat": MaterialType.WHEAT,
+            "gehu": MaterialType.WHEAT,
+            "mustard seed": MaterialType.MUSTARD_SEED,
+            "mustard": MaterialType.MUSTARD_SEED,
+            "sarson": MaterialType.MUSTARD_SEED,
+            "other": MaterialType.OTHER,
+        }
+        if cleaned in mapping:
+            return mapping[cleaned]
+        for member in MaterialType:
+            if member.value.lower() == cleaned:
+                return member
+    return v
+
+
+def _normalize_source_type(v: Any) -> Any:
+    if isinstance(v, str):
+        cleaned = v.strip().lower().replace("_", " ").replace("-", " ")
+        cleaned = cleaned.replace("center", "centre")
+        mapping = {
+            "farmer": SourceType.FARMER,
+            "kisan": SourceType.FARMER,
+            "supplier": SourceType.SUPPLIER,
+            "vendor": SourceType.SUPPLIER,
+            "trader": SourceType.SUPPLIER,
+            "government procurement centre": SourceType.GOVERNMENT_PROCUREMENT_CENTRE,
+            "govt procurement centre": SourceType.GOVERNMENT_PROCUREMENT_CENTRE,
+            "procurement centre": SourceType.GOVERNMENT_PROCUREMENT_CENTRE,
+            "fci": SourceType.GOVERNMENT_PROCUREMENT_CENTRE,
+            "mandi": SourceType.GOVERNMENT_PROCUREMENT_CENTRE,
+            "other mill": SourceType.OTHER_MILL,
+            "mill": SourceType.OTHER_MILL,
+            "internal transfer": SourceType.INTERNAL_TRANSFER,
+            "transfer": SourceType.INTERNAL_TRANSFER,
+            "branch transfer": SourceType.INTERNAL_TRANSFER,
+        }
+        if cleaned in mapping:
+            return mapping[cleaned]
+        for member in SourceType:
+            if member.value.lower() == cleaned:
+                return member
+    return v
+
+
+def _normalize_quantity_unit(v: Any) -> Any:
+    if isinstance(v, str):
+        cleaned = v.strip().lower()
+        mapping = {
+            "quintals": QuantityUnit.QUINTALS,
+            "quintal": QuantityUnit.QUINTALS,
+            "qtl": QuantityUnit.QUINTALS,
+            "mt": QuantityUnit.MT,
+            "metric ton": QuantityUnit.MT,
+            "metric tons": QuantityUnit.MT,
+            "ton": QuantityUnit.MT,
+            "tons": QuantityUnit.MT,
+            "bags": QuantityUnit.BAGS,
+            "bag": QuantityUnit.BAGS,
+            "kg": QuantityUnit.KG,
+            "kgs": QuantityUnit.KG,
+        }
+        if cleaned in mapping:
+            return mapping[cleaned]
+        for member in QuantityUnit:
+            if member.value.lower() == cleaned:
+                return member
+    return v
+
+
 class GateInwardCreate(BaseModel):
     vehicle_number: str = Field(..., min_length=4, max_length=20, examples=["UP32AB1234"])
     driver_name: str = Field(..., min_length=2, max_length=100)
@@ -87,6 +163,44 @@ class GateInwardCreate(BaseModel):
     arrival_date_time: datetime | None = None
     remarks: str | None = None
 
+    @field_validator("material_type", mode="before")
+    @classmethod
+    def validate_material_type(cls, v: Any) -> Any:
+        return _normalize_material_type(v)
+
+    @field_validator("source_type", mode="before")
+    @classmethod
+    def validate_source_type(cls, v: Any) -> Any:
+        return _normalize_source_type(v)
+
+    @field_validator("expected_quantity_unit", mode="before")
+    @classmethod
+    def validate_quantity_unit(cls, v: Any) -> Any:
+        if v is None or v == "":
+            return QuantityUnit.QUINTALS
+        return _normalize_quantity_unit(v)
+
+    @field_validator("expected_quantity", mode="before")
+    @classmethod
+    def validate_expected_quantity(cls, v: Any) -> Any:
+        if v == "" or v is None:
+            return None
+        return v
+
+    @field_validator("expected_bags", mode="before")
+    @classmethod
+    def validate_expected_bags(cls, v: Any) -> Any:
+        if v == "" or v is None:
+            return None
+        return v
+
+    @field_validator("reference_number", "challan_number", "material_type_other", "remarks", mode="before")
+    @classmethod
+    def empty_str_to_none(cls, v: Any) -> Any:
+        if isinstance(v, str) and not v.strip():
+            return None
+        return v
+
 
 class GateInwardUpdate(BaseModel):
     vehicle_number: str | None = Field(default=None, min_length=4, max_length=20)
@@ -104,6 +218,49 @@ class GateInwardUpdate(BaseModel):
     expected_quantity_unit: QuantityUnit | None = None
     expected_bags: int | None = Field(default=None, ge=0)
     remarks: str | None = None
+
+    @field_validator("material_type", mode="before")
+    @classmethod
+    def validate_material_type(cls, v: Any) -> Any:
+        if v is None:
+            return None
+        return _normalize_material_type(v)
+
+    @field_validator("source_type", mode="before")
+    @classmethod
+    def validate_source_type(cls, v: Any) -> Any:
+        if v is None:
+            return None
+        return _normalize_source_type(v)
+
+    @field_validator("expected_quantity_unit", mode="before")
+    @classmethod
+    def validate_quantity_unit(cls, v: Any) -> Any:
+        if v is None or v == "":
+            return None
+        return _normalize_quantity_unit(v)
+
+    @field_validator("expected_quantity", mode="before")
+    @classmethod
+    def validate_expected_quantity(cls, v: Any) -> Any:
+        if v == "" or v is None:
+            return None
+        return v
+
+    @field_validator("expected_bags", mode="before")
+    @classmethod
+    def validate_expected_bags(cls, v: Any) -> Any:
+        if v == "" or v is None:
+            return None
+        return v
+
+    @field_validator("reference_number", "challan_number", "material_type_other", "remarks", mode="before")
+    @classmethod
+    def empty_str_to_none(cls, v: Any) -> Any:
+        if isinstance(v, str) and not v.strip():
+            return None
+        return v
+
 
 
 class GateInwardCancel(BaseModel):
