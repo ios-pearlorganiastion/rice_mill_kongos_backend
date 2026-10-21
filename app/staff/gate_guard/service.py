@@ -262,6 +262,20 @@ class GateInwardService:
         db.refresh(entry)
         return entry
 
+    def delete_inward(self, db: Session, identifier: str | int, user_id: int) -> GateInwardEntry:
+        entry = self.get_by_token_or_id(db, str(identifier))
+
+        if entry.status not in ("REGISTERED", "CANCELLED"):
+            raise ValueError(
+                f"Cannot delete inward entry with status '{entry.status}'. Only 'REGISTERED' or 'CANCELLED' entries can be deleted."
+            )
+
+        entry.is_deleted = True
+        entry.updated_by = user_id
+
+        db.commit()
+        return entry
+
     def get_gate_pass(self, db: Session, identifier: str) -> GatePassOut:
         entry = self.get_by_token_or_id(db, identifier)
         operator_name = None

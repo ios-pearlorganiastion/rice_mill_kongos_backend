@@ -200,6 +200,22 @@ def cancel_inward_entry(
     return _inward_out(db, entry)
 
 
+@router.delete("/inward/delete/{entry_id}")
+@router.post("/inward/delete/{entry_id}")
+def delete_inward_entry(
+    entry_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles(*GATE_OPERATOR_ROLES)),
+):
+    try:
+        entry = gate_inward_service.delete_inward(db, entry_id, current_user.id)
+    except LookupError as e:
+        raise _not_found(e)
+    except ValueError as e:
+        raise _bad_request(e)
+    return {"detail": f"Gate inward entry '{entry.gate_token}' (ID: {entry.id}) deleted successfully"}
+
+
 # ---------- Create (Owner) ----------
 @router.post("/register", response_model=GateGuardProfileOut, status_code=status.HTTP_201_CREATED)
 def register(

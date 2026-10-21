@@ -123,8 +123,18 @@ def run_tests():
         assert cancelled.cancelled_at is not None
         print("PASS: cancel_inward verified.")
 
-        # 10. Clean up test record
-        db.delete(cancelled)
+        # 10. Test Delete Inward (Soft Delete)
+        deleted = gate_inward_service.delete_inward(db, cancelled.id, user.id)
+        assert deleted.is_deleted is True
+        # Verify get_by_id raises LookupError now
+        try:
+            gate_inward_service.get_by_id(db, cancelled.id)
+            assert False, "Should raise LookupError for soft-deleted entry"
+        except LookupError:
+            print("PASS: delete_inward soft-delete verified (hidden from queries).")
+
+        # Clean up database test record
+        db.delete(deleted)
         db.commit()
         print("PASS: Test cleanup complete.")
 
