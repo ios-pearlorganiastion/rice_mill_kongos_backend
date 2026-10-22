@@ -1,5 +1,20 @@
+from datetime import datetime, timezone
+from decimal import Decimal
+from sqlalchemy import func, or_
+from sqlalchemy.orm import Session
+
+from app.auth.models import User
+from app.core.barcode import generate_barcode_base64
 from app.staff.base_service import StaffService
-from app.staff.weighbridge.models import WeighbridgeProfile
+from app.staff.gate_guard.models import GateInwardEntry
+from app.staff.weighbridge.models import WeighbridgeProfile, WeighmentRecord
+from app.staff.weighbridge.schemas import (
+    GrossWeighmentCreate,
+    PendingWeighmentQueueItem,
+    TareWeighmentCreate,
+    WeighbridgeLookupOut,
+    WeighbridgeSlipOut,
+)
 
 weighbridge_service = StaffService(
     role_name="weighbridge",
@@ -7,3 +22,592 @@ weighbridge_service = StaffService(
     username_prefix="wb",
     label="Weighbridge",
 )
+
+
+class WeighmentService:
+    @staticmethod
+    def generate_gross_slip_number(db: Session, target_date: datetime | None = None) -> str:
+        current_dt = target_date or datetime.now(timezone.utc)
+        date_str = current_dt.strftime("%Y%m%d")
+        prefix = f"WB-GR-{date_str}-"
+
+        latest_entry = (
+            db.query(WeighmentRecord.gross_slip_number)
+            .filter(WeighmentRecord.gross_slip_number.like(f"{prefix}%"))
+            .order_by(WeighmentRecord.id.desc())
+            .first()
+        )
+
+        next_seq = 1
+        if latest_entry and latest_entry[0]:
+            parts = latest_entry[0].split("-")
+            if len(parts) == 4 and parts[3].isdigit():
+                next_seq = int(parts[3]) + 1
+
+        return f"{prefix}{next_seq:04d}"
+
+    @staticmethod
+    def generate_tare_slip_number(db: Session, target_date: datetime | None = None) -> str:
+        current_dt = target_date or datetime.now(timezone.utc)
+        date_str = current_dt.strftime("%Y%m%d")
+        prefix = f"WB-TR-{date_str}-"
+
+        latest_entry = (
+            db.query(WeighmentRecord.tare_slip_number)
+            .filter(WeighmentRecord.tare_slip_number.like(f"{prefix}%"))
+            .order_by(WeighmentRecord.id.desc())
+            .first()
+        )
+
+        next_seq = 1
+        if latest_entry and latest_entry[0]:
+            parts = latest_entry[0].split("-")
+            if len(parts) == 4 and parts[3].isdigit():
+                next_seq = int(parts[3]) + 1
+
+        return f"{prefix}{next_seq:04d}"
+
+    @staticmethod
+    def convert_expected_to_kg(quantity: Decimal | None, unit: str | None) -> Decimal | None:
+        if quantity is None:
+            return None
+        cleaned_unit = (unit or "").strip().lower()
+        if cleaned_unit in ("quintals", "quintal", "qtl"):
+            return Decimal(quantity) * Decimal(100)
+        elif cleaned_unit in ("mt", "metric ton", "metric tons", "ton", "tons"):
+            return Decimal(quantity) * Decimal(1000)
+        elif cleaned_unit in ("kg", "kgs", "kilogram", "kilograms"):
+            return Decimal(quantity)
+        return None
+
+    def find_inward_entry(self, db: Session, identifier: str) -> GateInwardEntry:
+        clean_id = identifier.strip().upper().replace(" ", "")
+
+        # Try exact gate token match
+        entry = (
+            db.query(GateInwardEntry)
+            .filter(
+                GateInwardEntry.gate_token == clean_id,
+                GateInwardEntry.is_deleted.is_(False),
+            )
+            .first()
+        )
+        if entry:
+            return entry
+
+        # Try active vehicle number match
+        entry = (
+            db.query(GateInwardEntry)
+            .filter(
+                GateInwardEntry.vehicle_number == clean_id,
+                GateInwardEntry.status.notin_(["COMPLETED", "CANCELLED"]),
+                GateInwardEntry.is_deleted.is_(False),
+            )
+            .order_by(GateInwardEntry.id.desc())
+            .first()
+        )
+        if entry:
+            return entry
+
+        # Try primary key ID if integer
+        if clean_id.isdigit():
+            entry = (
+                db.query(GateInwardEntry)
+                .filter(
+                    GateInwardEntry.id == int(clean_id),
+                    GateInwardEntry.is_deleted.is_(False),
+                )
+                .first()
+            )
+            if entry:
+                return entry
+
+        raise LookupError(f"Gate Inward entry not found for identifier '{identifier}'.")
+
+    def lookup_for_weighment(self, db: Session, identifier: str) -> WeighbridgeLookupOut:
+        entry = self.find_inward_entry(db, identifier)
+        expected_kg = self.convert_expected_to_kg(entry.expected_quantity, entry.expected_quantity_unit)
+
+        record = (
+            db.query(WeighmentRecord)
+            .filter(
+                WeighmentRecord.inward_id == entry.id,
+                WeighmentRecord.is_deleted.is_(False),
+            )
+            .first()
+        )
+
+        existing_gross = None
+        existing_gross_slip = None
+        existing_tare = None
+        existing_net_kg = None
+        existing_net_qtl = None
+
+        if not record:
+            if entry.status == "REGISTERED":
+                stage = "READY_FOR_GROSS"
+            elif entry.status == "CANCELLED":
+                stage = "CANCELLED"
+            else:
+                stage = "NOT_READY"
+        else:
+            existing_gross = record.gross_weight
+            existing_gross_slip = record.gross_slip_number
+            existing_tare = record.tare_weight
+            existing_net_kg = record.net_weight_kg
+            existing_net_qtl = record.net_weight_quintals
+
+            if record.tare_weight is None:
+                stage = "READY_FOR_TARE"
+            else:
+                stage = "ALREADY_COMPLETED"
+
+        return WeighbridgeLookupOut(
+            inward_id=entry.id,
+            gate_token=entry.gate_token,
+            vehicle_number=entry.vehicle_number,
+            driver_name=entry.driver_name,
+            driver_mobile=entry.driver_mobile,
+            transporter_name=entry.transporter_name,
+            material_type=entry.material_type,
+            material_type_other=entry.material_type_other,
+            source_type=entry.source_type,
+            source_name=entry.source_name,
+            source_location=entry.source_location,
+            reference_number=entry.reference_number,
+            challan_number=entry.challan_number,
+            expected_quantity=entry.expected_quantity,
+            expected_quantity_unit=entry.expected_quantity_unit,
+            expected_bags=entry.expected_bags,
+            expected_weight_kg=expected_kg,
+            inward_status=entry.status,
+            weighment_stage=stage,
+            existing_gross_weight=existing_gross,
+            existing_gross_slip_number=existing_gross_slip,
+            existing_tare_weight=existing_tare,
+            existing_net_weight_kg=existing_net_kg,
+            existing_net_weight_quintals=existing_net_qtl,
+            arrival_date_time=entry.arrival_date_time,
+        )
+
+    def record_gross_weighment(
+        self, db: Session, data: GrossWeighmentCreate, user_id: int
+    ) -> WeighmentRecord:
+        entry = self.find_inward_entry(db, data.gate_token)
+
+        if entry.status != "REGISTERED":
+            raise ValueError(
+                f"Cannot record Gross Weighment: Gate Inward '{entry.gate_token}' is in status '{entry.status}'. Gross weighment can only be recorded when status is 'REGISTERED'."
+            )
+
+        existing_record = (
+            db.query(WeighmentRecord)
+            .filter(
+                WeighmentRecord.inward_id == entry.id,
+                WeighmentRecord.is_deleted.is_(False),
+            )
+            .first()
+        )
+        if existing_record:
+            raise ValueError(
+                f"Gross weighment has already been recorded for '{entry.gate_token}' under Slip '{existing_record.gross_slip_number}'."
+            )
+
+        gross_slip = data.slip_number.strip() if data.slip_number else self.generate_gross_slip_number(db)
+
+        # Check slip number uniqueness if manual
+        if data.slip_number:
+            conflict = db.query(WeighmentRecord).filter(WeighmentRecord.gross_slip_number == gross_slip).first()
+            if conflict:
+                raise ValueError(f"Gross slip number '{gross_slip}' is already in use.")
+
+        expected_kg = self.convert_expected_to_kg(entry.expected_quantity, entry.expected_quantity_unit)
+
+        record = WeighmentRecord(
+            inward_id=entry.id,
+            gate_token=entry.gate_token,
+            vehicle_number=entry.vehicle_number,
+            gross_weight=Decimal(data.gross_weight),
+            gross_date_time=datetime.now(timezone.utc),
+            gross_slip_number=gross_slip,
+            gross_operator_id=user_id,
+            gross_manual_override=data.is_manual_override,
+            gross_remarks=data.remarks.strip() if data.remarks else None,
+            expected_weight_kg=expected_kg,
+            status="GROSS_RECORDED",
+        )
+        record.created_by = user_id
+
+        # Update entry status
+        entry.status = "WEIGHMENT_GROSS_DONE"
+        entry.updated_by = user_id
+
+        db.add(record)
+        db.commit()
+        db.refresh(record)
+        return record
+
+    def record_tare_weighment(
+        self, db: Session, data: TareWeighmentCreate, user_id: int
+    ) -> WeighmentRecord:
+        entry = self.find_inward_entry(db, data.gate_token)
+
+        record = (
+            db.query(WeighmentRecord)
+            .filter(
+                WeighmentRecord.inward_id == entry.id,
+                WeighmentRecord.is_deleted.is_(False),
+            )
+            .first()
+        )
+        if not record:
+            raise ValueError(
+                f"Cannot record Tare Weighment: Gross weight has not been recorded yet for Gate Token '{entry.gate_token}'. Please record gross weight first."
+            )
+
+        if record.tare_weight is not None:
+            raise ValueError(
+                f"Tare weighment has already been recorded for '{entry.gate_token}' under Slip '{record.tare_slip_number}'."
+            )
+
+        tare_wt = Decimal(data.tare_weight)
+        gross_wt = Decimal(record.gross_weight)
+
+        if tare_wt >= gross_wt:
+            raise ValueError(
+                f"Tare weight ({tare_wt:.2f} kg) must be strictly less than Gross loaded weight ({gross_wt:.2f} kg). The empty vehicle cannot weigh equal or more than the loaded vehicle."
+            )
+
+        tare_slip = data.slip_number.strip() if data.slip_number else self.generate_tare_slip_number(db)
+        if data.slip_number:
+            conflict = db.query(WeighmentRecord).filter(WeighmentRecord.tare_slip_number == tare_slip).first()
+            if conflict:
+                raise ValueError(f"Tare slip number '{tare_slip}' is already in use.")
+
+        # Automatic calculations
+        net_kg = gross_wt - tare_wt
+        net_qtl = round(net_kg / Decimal(100), 2)
+        net_mt = round(net_kg / Decimal(1000), 3)
+
+        # Discrepancy analysis against declared expected quantity
+        weight_diff_kg = None
+        weight_diff_qtl = None
+        discrepancy_pct = None
+        has_disc = False
+        disc_reason = None
+        disc_status = "NONE"
+
+        if record.expected_weight_kg is not None and record.expected_weight_kg > 0:
+            exp_kg = Decimal(record.expected_weight_kg)
+            weight_diff_kg = round(net_kg - exp_kg, 2)
+            weight_diff_qtl = round(weight_diff_kg / Decimal(100), 2)
+            discrepancy_pct = round((weight_diff_kg / exp_kg) * Decimal(100), 2)
+
+            # Tolerance check: Flag if deviation exceeds +/- 1.00% or absolute difference > 50 kg
+            if abs(discrepancy_pct) > Decimal("1.00") or abs(weight_diff_kg) > Decimal("50.00"):
+                has_disc = True
+                disc_status = "FLAGGED"
+                disc_reason = (
+                    f"Net weight ({net_kg:.2f} kg / {net_qtl:.2f} Qtl) differs from declared quantity "
+                    f"({exp_kg:.2f} kg) by {weight_diff_kg:+.2f} kg ({discrepancy_pct:+.2f}%), "
+                    f"exceeding standard 1% tolerance."
+                )
+
+        record.tare_weight = tare_wt
+        record.tare_date_time = datetime.now(timezone.utc)
+        record.tare_slip_number = tare_slip
+        record.tare_operator_id = user_id
+        record.tare_manual_override = data.is_manual_override
+        record.tare_remarks = data.remarks.strip() if data.remarks else None
+
+        record.net_weight_kg = net_kg
+        record.net_weight_quintals = net_qtl
+        record.net_weight_mt = net_mt
+        record.weight_difference_kg = weight_diff_kg
+        record.weight_difference_quintals = weight_diff_qtl
+        record.discrepancy_percentage = discrepancy_pct
+        record.has_discrepancy = has_disc
+        record.discrepancy_reason = disc_reason
+        record.discrepancy_status = disc_status
+        record.status = "TARE_RECORDED"
+        record.updated_by = user_id
+
+        # Update entry status to WEIGHMENT_TARE_DONE
+        entry.status = "WEIGHMENT_TARE_DONE"
+        entry.updated_by = user_id
+
+        db.commit()
+        db.refresh(record)
+        return record
+
+    def get_by_id(self, db: Session, record_id: int) -> WeighmentRecord:
+        record = (
+            db.query(WeighmentRecord)
+            .filter(
+                WeighmentRecord.id == record_id,
+                WeighmentRecord.is_deleted.is_(False),
+            )
+            .first()
+        )
+        if not record:
+            raise LookupError(f"Weighment record with ID {record_id} not found.")
+        return record
+
+    def get_by_token(self, db: Session, token: str) -> WeighmentRecord:
+        record = (
+            db.query(WeighmentRecord)
+            .filter(
+                WeighmentRecord.gate_token == token.strip().upper(),
+                WeighmentRecord.is_deleted.is_(False),
+            )
+            .first()
+        )
+        if not record:
+            raise LookupError(f"Weighment record with Gate Token '{token}' not found.")
+        return record
+
+    def get_by_token_or_slip(self, db: Session, identifier: str) -> WeighmentRecord:
+        clean_id = identifier.strip().upper()
+        record = (
+            db.query(WeighmentRecord)
+            .filter(
+                or_(
+                    WeighmentRecord.gate_token == clean_id,
+                    WeighmentRecord.gross_slip_number == clean_id,
+                    WeighmentRecord.tare_slip_number == clean_id,
+                ),
+                WeighmentRecord.is_deleted.is_(False),
+            )
+            .first()
+        )
+        if record:
+            return record
+
+        if clean_id.isdigit():
+            record = (
+                db.query(WeighmentRecord)
+                .filter(
+                    WeighmentRecord.id == int(clean_id),
+                    WeighmentRecord.is_deleted.is_(False),
+                )
+                .first()
+            )
+            if record:
+                return record
+
+        raise LookupError(f"Weighment record not found for '{identifier}'.")
+
+    def review_discrepancy(
+        self, db: Session, record_id: int, action: str, notes: str, user_id: int
+    ) -> WeighmentRecord:
+        record = self.get_by_id(db, record_id)
+
+        action_upper = action.strip().upper()
+        if action_upper not in ("APPROVE", "REJECT"):
+            raise ValueError("Discrepancy review action must be either 'APPROVE' or 'REJECT'.")
+
+        record.discrepancy_status = "APPROVED_BY_ADMIN" if action_upper == "APPROVE" else "REJECTED_BY_ADMIN"
+        record.discrepancy_reviewed_by = user_id
+        record.discrepancy_reviewed_at = datetime.now(timezone.utc)
+        record.discrepancy_review_notes = notes.strip()
+        record.updated_by = user_id
+
+        db.commit()
+        db.refresh(record)
+        return record
+
+    def get_slip(self, db: Session, identifier: str) -> WeighbridgeSlipOut:
+        record = self.get_by_token_or_slip(db, identifier)
+        entry = db.query(GateInwardEntry).filter(GateInwardEntry.id == record.inward_id).first()
+        if not entry:
+            raise LookupError(f"Associated Gate Inward entry not found for weighment record ID {record.id}.")
+
+        gross_op_name = None
+        if record.gross_operator_id:
+            guser = db.query(User).filter(User.id == record.gross_operator_id).first()
+            if guser:
+                gross_op_name = guser.full_name
+
+        tare_op_name = None
+        if record.tare_operator_id:
+            tuser = db.query(User).filter(User.id == record.tare_operator_id).first()
+            if tuser:
+                tare_op_name = tuser.full_name
+
+        is_complete = record.tare_weight is not None
+        slip_title = (
+            "Weighbridge Final Weighment Certificate" if is_complete else "Weighbridge Gross Weighment Slip"
+        )
+        active_slip_num = record.tare_slip_number if is_complete else record.gross_slip_number
+
+        expected_text = None
+        if entry.expected_quantity:
+            expected_text = f"{entry.expected_quantity} {entry.expected_quantity_unit}"
+            if entry.expected_bags:
+                expected_text += f" ({entry.expected_bags} Bags)"
+
+        next_step = (
+            "Proceed to Accounts for settlement / Inward Gate Clearance"
+            if is_complete
+            else "Proceed to Godown / Unloading Yard for quality inspection & unloading"
+        )
+
+        instructions = (
+            [
+                "1. Weighment is complete. Net incoming material quantity has been finalized.",
+                "2. Submit this slip to Accounts for billing/payment settlement.",
+                "3. Present gate pass at Exit Gate for vehicle clearance.",
+            ]
+            if is_complete
+            else [
+                "1. Gross weighment recorded. Vehicle is authorized to enter mill premises.",
+                "2. Proceed directly to Godown / Unloading area as instructed by Incharge.",
+                "3. After complete unloading, vehicle MUST return to Weighbridge for empty Tare weight recording.",
+            ]
+        )
+
+        return WeighbridgeSlipOut(
+            mill_name="Kongos Rice Mill",
+            slip_title=slip_title,
+            slip_number=active_slip_num,
+            gate_token=record.gate_token,
+            vehicle_number=record.vehicle_number,
+            driver_name=entry.driver_name,
+            driver_mobile=entry.driver_mobile,
+            transporter_name=entry.transporter_name,
+            material_type=entry.material_type,
+            source_type=entry.source_type,
+            source_name=entry.source_name,
+            source_location=entry.source_location,
+            reference_number=entry.reference_number,
+            challan_number=entry.challan_number,
+            gross_weight_kg=record.gross_weight,
+            gross_date_time=record.gross_date_time,
+            tare_weight_kg=record.tare_weight,
+            tare_date_time=record.tare_date_time,
+            net_weight_kg=record.net_weight_kg,
+            net_weight_quintals=record.net_weight_quintals,
+            net_weight_mt=record.net_weight_mt,
+            expected_quantity_declared=expected_text,
+            weight_difference_kg=record.weight_difference_kg,
+            has_discrepancy=record.has_discrepancy,
+            discrepancy_reason=record.discrepancy_reason,
+            gross_operator_name=gross_op_name,
+            tare_operator_name=tare_op_name,
+            barcode_data=record.gate_token,
+            barcode_image=generate_barcode_base64(record.gate_token),
+            next_step=next_step,
+            instructions=instructions,
+        )
+
+    def list_records(
+        self,
+        db: Session,
+        has_discrepancy: bool | None = None,
+        discrepancy_status: str | None = None,
+        status: str | None = None,
+        search: str | None = None,
+        start_date: datetime | None = None,
+        end_date: datetime | None = None,
+        skip: int = 0,
+        limit: int = 50,
+    ) -> tuple[list[WeighmentRecord], int]:
+        query = db.query(WeighmentRecord).filter(WeighmentRecord.is_deleted.is_(False))
+
+        if has_discrepancy is not None:
+            query = query.filter(WeighmentRecord.has_discrepancy == has_discrepancy)
+        if discrepancy_status:
+            query = query.filter(WeighmentRecord.discrepancy_status == discrepancy_status)
+        if status:
+            query = query.filter(WeighmentRecord.status == status)
+        if start_date:
+            query = query.filter(WeighmentRecord.gross_date_time >= start_date)
+        if end_date:
+            query = query.filter(WeighmentRecord.gross_date_time <= end_date)
+
+        if search:
+            pattern = f"%{search.strip()}%"
+            query = query.filter(
+                or_(
+                    WeighmentRecord.gate_token.ilike(pattern),
+                    WeighmentRecord.vehicle_number.ilike(pattern),
+                    WeighmentRecord.gross_slip_number.ilike(pattern),
+                    WeighmentRecord.tare_slip_number.ilike(pattern),
+                )
+            )
+
+        total = query.count()
+        records = query.order_by(WeighmentRecord.gross_date_time.desc()).offset(skip).limit(limit).all()
+        return records, total
+
+    def get_pending_gross_queue(self, db: Session) -> list[PendingWeighmentQueueItem]:
+        # Vehicles registered at gate but not yet gross-weighed
+        entries = (
+            db.query(GateInwardEntry)
+            .filter(
+                GateInwardEntry.status == "REGISTERED",
+                GateInwardEntry.is_deleted.is_(False),
+            )
+            .order_by(GateInwardEntry.arrival_date_time.asc())
+            .all()
+        )
+
+        return [
+            PendingWeighmentQueueItem(
+                inward_id=e.id,
+                gate_token=e.gate_token,
+                vehicle_number=e.vehicle_number,
+                driver_name=e.driver_name,
+                driver_mobile=e.driver_mobile,
+                transporter_name=e.transporter_name,
+                material_type=e.material_type,
+                source_name=e.source_name,
+                expected_quantity=e.expected_quantity,
+                expected_quantity_unit=e.expected_quantity_unit,
+                expected_bags=e.expected_bags,
+                arrival_date_time=e.arrival_date_time,
+                inward_status=e.status,
+            )
+            for e in entries
+        ]
+
+    def get_pending_tare_queue(self, db: Session) -> list[PendingWeighmentQueueItem]:
+        # Vehicles with gross weight done but tare weight pending
+        records = (
+            db.query(WeighmentRecord, GateInwardEntry)
+            .join(GateInwardEntry, WeighmentRecord.inward_id == GateInwardEntry.id)
+            .filter(
+                WeighmentRecord.tare_weight.is_(None),
+                WeighmentRecord.is_deleted.is_(False),
+                GateInwardEntry.is_deleted.is_(False),
+                GateInwardEntry.status.notin_(["CANCELLED", "COMPLETED"]),
+            )
+            .order_by(WeighmentRecord.gross_date_time.asc())
+            .all()
+        )
+
+        return [
+            PendingWeighmentQueueItem(
+                inward_id=e.id,
+                gate_token=e.gate_token,
+                vehicle_number=e.vehicle_number,
+                driver_name=e.driver_name,
+                driver_mobile=e.driver_mobile,
+                transporter_name=e.transporter_name,
+                material_type=e.material_type,
+                source_name=e.source_name,
+                expected_quantity=e.expected_quantity,
+                expected_quantity_unit=e.expected_quantity_unit,
+                expected_bags=e.expected_bags,
+                arrival_date_time=e.arrival_date_time,
+                inward_status=e.status,
+                gross_weight=rec.gross_weight,
+                gross_date_time=rec.gross_date_time,
+                gross_slip_number=rec.gross_slip_number,
+            )
+            for rec, e in records
+        ]
+
+
+weighment_service = WeighmentService()
+

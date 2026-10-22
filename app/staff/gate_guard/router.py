@@ -200,8 +200,7 @@ def cancel_inward_entry(
     return _inward_out(db, entry)
 
 
-@router.delete("/inward/delete/{entry_id}")
-@router.post("/inward/delete/{entry_id}")
+@router.delete("/inward/{entry_id}")
 def delete_inward_entry(
     entry_id: str,
     db: Session = Depends(get_db),
