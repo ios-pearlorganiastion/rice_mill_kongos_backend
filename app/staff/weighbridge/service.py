@@ -415,7 +415,7 @@ class WeighmentService:
         db.commit()
         db.refresh(record)
         return record
-
+# getslip api
     def get_slip(self, db: Session, identifier: str) -> WeighbridgeSlipOut:
         record = self.get_by_token_or_slip(db, identifier)
         entry = db.query(GateInwardEntry).filter(GateInwardEntry.id == record.inward_id).first()
@@ -439,7 +439,7 @@ class WeighmentService:
             "Weighbridge Final Weighment Certificate" if is_complete else "Weighbridge Gross Weighment Slip"
         )
         active_slip_num = record.tare_slip_number if is_complete else record.gross_slip_number
-
+ 
         expected_text = None
         if entry.expected_quantity:
             expected_text = f"{entry.expected_quantity} {entry.expected_quantity_unit}"
@@ -447,7 +447,7 @@ class WeighmentService:
                 expected_text += f" ({entry.expected_bags} Bags)"
 
         next_step = (
-            "Proceed to Accounts for settlement / Inward Gate Clearance"
+            "Proceed to Accounts for settlement / Inward Gate Clearance" 
             if is_complete
             else "Proceed to Godown / Unloading Yard for quality inspection & unloading"
         )
