@@ -4,9 +4,11 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.appointments.router import router as appointments_router
 from app.auth.router import router as auth_router
 from app.core.config import settings
-from app.core.database import get_db
+from app.core.database import Base, engine, get_db
+import app.core.all_models  # noqa: F401
 from app.core.uploads import UPLOAD_ROOT
 from app.staff.accounts.router import router as accounts_router
 from app.staff.checker.router import router as checker_router
@@ -16,6 +18,9 @@ from app.staff.hr.router import router as hr_router
 from app.staff.packaging.router import router as packaging_router
 from app.staff.sales_dispatch_incharge.router import router as sales_dispatch_incharge_router
 from app.staff.weighbridge.router import router as weighbridge_router
+
+# Ensure tables are created
+Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Kognos Rice Mill API")
 
@@ -28,6 +33,7 @@ app.add_middleware(
 )
 
 app.include_router(auth_router)
+app.include_router(appointments_router)
 app.include_router(accounts_router)
 app.include_router(checker_router)
 app.include_router(hr_router)
