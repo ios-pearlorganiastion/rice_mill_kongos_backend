@@ -33,10 +33,12 @@ def get_current_user(
 def require_roles(*allowed_roles: str):
     def checker(user: User = Depends(get_current_user)) -> User:
         if user.role.name not in allowed_roles:
+            role_display = user.role.display_name or user.role.name
+            allowed_str = ", ".join(allowed_roles)
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="You are not allowed to perform this action",
+                detail=f"Access denied: Your account role '{role_display}' is not authorized to access this dashboard or resource (Allowed: {allowed_str}).",
             )
         return user
 
-    return checker
+    return checker

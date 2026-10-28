@@ -4,15 +4,10 @@ from sqlalchemy.orm import Session
 from app.auth.deps import require_roles
 from app.auth.models import User
 from app.core.database import get_db
-from app.core.security import create_access_token
 from app.staff.accounts.models import AccountsProfile
 from app.staff.accounts.schemas import (
-    AccountsOtpLoginRequest,
     AccountsProfileOut,
-    AccountsSendOtpRequest,
     AccountsStatusRequest,
-    AccountsTokenResponse,
-    AccountsVerifyOtpRequest,
 )
 from app.staff.accounts.service import accounts_service
 from app.staff.base_service import clean_optional, profile_fields
@@ -60,38 +55,8 @@ def register(
     return _out(profile)
 
 
-# ---------- Send / Request OTP (Accounts) ----------
-@router.post("/send-otp")
-def send_otp(data: AccountsSendOtpRequest, db: Session = Depends(get_db)):
-    try:
-        otp = accounts_service.send_otp(db, data.mobile)
-    except LookupError as e:
-        raise _not_found(e)
-    except ValueError as e:
-        raise _bad_request(e)
-    return {
-        "detail": f"OTP successfully sent to {data.mobile}",
-        "otp": otp,  # For development / testing convenience
-    }
 
 
-# ---------- Verify OTP / Login (Accounts) ----------
-@router.post("/verify-otp", response_model=AccountsTokenResponse)
-@router.post("/login", response_model=AccountsTokenResponse)
-def verify_otp(data: AccountsVerifyOtpRequest, db: Session = Depends(get_db)):
-    profile = accounts_service.authenticate_otp(db, data.mobile, data.otp)
-    if not profile:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect mobile number or OTP",
-        )
-    user = profile.user
-    token = create_access_token(user.id, user.role.name)
-    return AccountsTokenResponse(
-        access_token=token,
-        must_change_password=user.must_change_password,
-        profile=_out(profile),
-    )
 
 
 # ---------- Accounts profile (Self) ----------

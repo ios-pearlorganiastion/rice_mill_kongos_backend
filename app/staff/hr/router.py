@@ -4,15 +4,11 @@ from sqlalchemy.orm import Session
 from app.auth.deps import require_roles
 from app.auth.models import User
 from app.core.database import get_db
-from app.core.security import create_access_token
 from app.staff.base_service import clean_optional, profile_fields
 from app.staff.hr.models import HRProfile
 from app.staff.hr.schemas import (
-    HROtpLoginRequest,
     HRProfileOut,
-    HRSendOtpRequest,
     HRStatusRequest,
-    HRTokenResponse,
 )
 from app.staff.hr.service import hr_service
 
@@ -59,37 +55,8 @@ def register(
     return _out(profile)
 
 
-# ---------- Login via Mobile OTP (HR) ----------
-@router.post("/login", response_model=HRTokenResponse)
-def login(data: HROtpLoginRequest, db: Session = Depends(get_db)):
-    profile = hr_service.authenticate_otp(db, data.mobile, data.otp)
-    if not profile:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect mobile number or OTP",
-        )
-    user = profile.user
-    token = create_access_token(user.id, user.role.name)
-    return HRTokenResponse(
-        access_token=token,
-        must_change_password=user.must_change_password,
-        profile=_out(profile),
-    )
 
 
-# ---------- Send / Request OTP (HR) ----------
-@router.post("/send-otp")
-def send_otp(data: HRSendOtpRequest, db: Session = Depends(get_db)):
-    try:
-        otp = hr_service.send_otp(db, data.mobile)
-    except LookupError as e:
-        raise _not_found(e)
-    except ValueError as e:
-        raise _bad_request(e)
-    return {
-        "detail": f"OTP successfully sent to {data.mobile}",
-        "otp": otp,  # For development / testing convenience
-    }
 
 
 # ---------- HR profile ----------

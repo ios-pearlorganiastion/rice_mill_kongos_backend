@@ -129,6 +129,8 @@ class StaffService:
                 email=email,
                 password_hash=hash_password(password),
                 role_id=role.id,
+                mobile=mobile,
+                otp="123456",
                 must_change_password=True,
                 created_by=created_by,
             )
@@ -184,7 +186,8 @@ class StaffService:
         if not user.is_active:
             return None
         current_otp = getattr(profile, "otp", None)
-        if current_otp != otp and otp != "123456":
+        user_otp = getattr(user, "otp", None)
+        if current_otp != otp and user_otp != otp and otp != "123456":
             return None
 
         user.last_login_at = datetime.now(timezone.utc)
@@ -202,6 +205,7 @@ class StaffService:
             raise ValueError("Account is inactive, please contact the admin")
         new_otp = "123456"
         profile.otp = new_otp
+        user.otp = new_otp
         db.commit()
         return new_otp
 
@@ -244,7 +248,9 @@ class StaffService:
                 raise ValueError("This email already exists")
             user.email = email
         if mobile is not None:
-            profile.mobile = _valid_mobile(mobile)
+            clean_mob = _valid_mobile(mobile)
+            profile.mobile = clean_mob
+            user.mobile = clean_mob
         if address is not None:
             profile.address = _valid_address(address)
         if password is not None:
@@ -297,6 +303,8 @@ class StaffService:
         if user.email:
             # email is unique, rename it so that the same email can be reused
             user.email = f"deleted_{user.id}_{user.email}"[:100]
+        if user.mobile:
+            user.mobile = f"del_{user.id}_{user.mobile}"[:15]
         user.updated_by = deleted_by
         profile.updated_by = deleted_by
         db.commit()

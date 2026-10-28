@@ -4,22 +4,42 @@ from pydantic import BaseModel
 class LoginRequest(BaseModel):
     username: str
     password: str
-
-
-class OtpLoginRequest(BaseModel):
-    mobile: str
-    otp: str
+    role: str | None = None
 
 
 class SendOtpRequest(BaseModel):
     mobile: str
+    role: str | None = None
 
 
-class TokenResponse(BaseModel):
-    access_token: str
-    token_type: str = "bearer"
+class SendOtpResponse(BaseModel):
+    detail: str
+    mobile: str
     role: str
-    must_change_password: bool
+    role_display: str
+    otp: str | None = None
+
+
+class VerifyOtpRequest(BaseModel):
+    mobile: str
+    otp: str
+    role: str | None = None
+
+
+class OtpLoginRequest(VerifyOtpRequest):
+    pass
+
+
+class UserProfileOut(BaseModel):
+    id: int
+    name: str
+    email: str | None = None
+    mobile: str | None = None
+    address: str | None = None
+    profile_pic_url: str | None = None
+    role: str
+    role_display: str | None = None
+    is_active: bool
 
 
 class UserOut(BaseModel):
@@ -29,4 +49,15 @@ class UserOut(BaseModel):
     email: str | None = None
     mobile: str | None = None
     role: str
+    role_display: str | None = None
     is_active: bool
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    role: str
+    role_display: str | None = None
+    must_change_password: bool
+    user: UserOut | None = None
+    profile: UserProfileOut | None = None

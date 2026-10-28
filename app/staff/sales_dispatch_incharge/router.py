@@ -4,16 +4,11 @@ from sqlalchemy.orm import Session
 from app.auth.deps import require_roles
 from app.auth.models import User
 from app.core.database import get_db
-from app.core.security import create_access_token
 from app.staff.base_service import clean_optional, profile_fields
 from app.staff.sales_dispatch_incharge.models import SalesDispatchInchargeProfile
 from app.staff.sales_dispatch_incharge.schemas import (
-    SalesDispatchInchargeOtpLoginRequest,
     SalesDispatchInchargeProfileOut,
-    SalesDispatchInchargeSendOtpRequest,
     SalesDispatchInchargeStatusRequest,
-    SalesDispatchInchargeTokenResponse,
-    SalesDispatchInchargeVerifyOtpRequest,
 )
 from app.staff.sales_dispatch_incharge.service import sales_dispatch_incharge_service
 
@@ -60,38 +55,8 @@ def register(
     return _out(profile)
 
 
-# ---------- Send / Request OTP (Sales & Dispatch Incharge) ----------
-@router.post("/send-otp")
-def send_otp(data: SalesDispatchInchargeSendOtpRequest, db: Session = Depends(get_db)):
-    try:
-        otp = sales_dispatch_incharge_service.send_otp(db, data.mobile)
-    except LookupError as e:
-        raise _not_found(e)
-    except ValueError as e:
-        raise _bad_request(e)
-    return {
-        "detail": f"OTP successfully sent to {data.mobile}",
-        "otp": otp,  # For development / testing convenience
-    }
 
 
-# ---------- Verify OTP / Login (Sales & Dispatch Incharge) ----------
-@router.post("/verify-otp", response_model=SalesDispatchInchargeTokenResponse)
-@router.post("/login", response_model=SalesDispatchInchargeTokenResponse)
-def verify_otp(data: SalesDispatchInchargeVerifyOtpRequest, db: Session = Depends(get_db)):
-    profile = sales_dispatch_incharge_service.authenticate_otp(db, data.mobile, data.otp)
-    if not profile:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect mobile number or OTP",
-        )
-    user = profile.user
-    token = create_access_token(user.id, user.role.name)
-    return SalesDispatchInchargeTokenResponse(
-        access_token=token,
-        must_change_password=user.must_change_password,
-        profile=_out(profile),
-    )
 
 
 # ---------- Sales & Dispatch Incharge profile (Self) ----------

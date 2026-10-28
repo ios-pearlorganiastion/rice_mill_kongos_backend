@@ -4,14 +4,11 @@ from sqlalchemy.orm import Session
 from app.auth.deps import require_roles
 from app.auth.models import User
 from app.core.database import get_db
-from app.core.security import create_access_token
 from app.staff.base_service import clean_optional, profile_fields
 from app.staff.checker.models import CheckerProfile
 from app.staff.checker.schemas import (
-    CheckerLoginRequest,
     CheckerProfileOut,
     CheckerStatusRequest,
-    CheckerTokenResponse,
 )
 from app.staff.checker.service import checker_service
 
@@ -60,22 +57,8 @@ def register(
     return _out(profile)
 
 
-# ---------- Login (Checker) ----------
-@router.post("/login", response_model=CheckerTokenResponse)
-def login(data: CheckerLoginRequest, db: Session = Depends(get_db)):
-    profile = checker_service.authenticate(db, data.email, data.password)
-    if not profile:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect email or password",
-        )
-    user = profile.user
-    token = create_access_token(user.id, user.role.name)
-    return CheckerTokenResponse(
-        access_token=token,
-        must_change_password=user.must_change_password,
-        profile=_out(profile),
-    )
+
+
 
 
 # ---------- Checker profile ----------

@@ -4,16 +4,11 @@ from sqlalchemy.orm import Session
 from app.auth.deps import require_roles
 from app.auth.models import User
 from app.core.database import get_db
-from app.core.security import create_access_token
 from app.staff.base_service import clean_optional, profile_fields
 from app.staff.packaging.models import PackagingProfile
 from app.staff.packaging.schemas import (
-    PackagingOtpLoginRequest,
     PackagingProfileOut,
-    PackagingSendOtpRequest,
     PackagingStatusRequest,
-    PackagingTokenResponse,
-    PackagingVerifyOtpRequest,
 )
 from app.staff.packaging.service import packaging_service
 
@@ -60,38 +55,8 @@ def register(
     return _out(profile)
 
 
-# ---------- Send / Request OTP (Packaging) ----------
-@router.post("/send-otp")
-def send_otp(data: PackagingSendOtpRequest, db: Session = Depends(get_db)):
-    try:
-        otp = packaging_service.send_otp(db, data.mobile)
-    except LookupError as e:
-        raise _not_found(e)
-    except ValueError as e:
-        raise _bad_request(e)
-    return {
-        "detail": f"OTP successfully sent to {data.mobile}",
-        "otp": otp,  # For development / testing convenience
-    }
 
 
-# ---------- Verify OTP / Login (Packaging) ----------
-@router.post("/verify-otp", response_model=PackagingTokenResponse)
-@router.post("/login", response_model=PackagingTokenResponse)
-def verify_otp(data: PackagingVerifyOtpRequest, db: Session = Depends(get_db)):
-    profile = packaging_service.authenticate_otp(db, data.mobile, data.otp)
-    if not profile:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect mobile number or OTP",
-        )
-    user = profile.user
-    token = create_access_token(user.id, user.role.name)
-    return PackagingTokenResponse(
-        access_token=token,
-        must_change_password=user.must_change_password,
-        profile=_out(profile),
-    )
 
 
 # ---------- Packaging profile (Self) ----------

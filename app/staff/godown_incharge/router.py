@@ -4,15 +4,11 @@ from sqlalchemy.orm import Session
 from app.auth.deps import require_roles
 from app.auth.models import User
 from app.core.database import get_db
-from app.core.security import create_access_token
 from app.staff.base_service import clean_optional, profile_fields
 from app.staff.godown_incharge.models import GodownInchargeProfile
 from app.staff.godown_incharge.schemas import (
-    GodownInchargeOtpLoginRequest,
     GodownInchargeProfileOut,
-    GodownInchargeSendOtpRequest,
     GodownInchargeStatusRequest,
-    GodownInchargeTokenResponse,
 )
 from app.staff.godown_incharge.service import godown_incharge_service
 
@@ -59,37 +55,8 @@ def register(
     return _out(profile)
 
 
-# ---------- Login via Mobile OTP (Godown Incharge) ----------
-@router.post("/login", response_model=GodownInchargeTokenResponse)
-def login(data: GodownInchargeOtpLoginRequest, db: Session = Depends(get_db)):
-    profile = godown_incharge_service.authenticate_otp(db, data.mobile, data.otp)
-    if not profile:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect mobile number or OTP",
-        )
-    user = profile.user
-    token = create_access_token(user.id, user.role.name)
-    return GodownInchargeTokenResponse(
-        access_token=token,
-        must_change_password=user.must_change_password,
-        profile=_out(profile),
-    )
 
 
-# ---------- Send / Request OTP (Godown Incharge) ----------
-@router.post("/send-otp")
-def send_otp(data: GodownInchargeSendOtpRequest, db: Session = Depends(get_db)):
-    try:
-        otp = godown_incharge_service.send_otp(db, data.mobile)
-    except LookupError as e:
-        raise _not_found(e)
-    except ValueError as e:
-        raise _bad_request(e)
-    return {
-        "detail": f"OTP successfully sent to {data.mobile}",
-        "otp": otp,  # For development / testing convenience
-    }
 
 
 # ---------- Godown Incharge profile ----------
