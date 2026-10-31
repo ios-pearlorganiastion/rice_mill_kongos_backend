@@ -18,6 +18,7 @@ from app.staff.hr.router import router as hr_router
 from app.staff.packaging.router import router as packaging_router
 from app.staff.sales_dispatch_incharge.router import router as sales_dispatch_incharge_router
 from app.staff.weighbridge.router import router as weighbridge_router
+from app.topics.router import router as topics_router
 
 # Ensure tables are created
 Base.metadata.create_all(bind=engine)
@@ -42,6 +43,7 @@ app.include_router(godown_incharge_router)
 app.include_router(packaging_router)
 app.include_router(sales_dispatch_incharge_router)
 app.include_router(weighbridge_router)
+app.include_router(topics_router)
 app.mount("/media", StaticFiles(directory=UPLOAD_ROOT), name="media")
 
 
