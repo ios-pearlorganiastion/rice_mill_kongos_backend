@@ -55,10 +55,6 @@ def register(
     return _out(profile)
 
 
-
-
-
-
 # ---------- HR profile ----------
 @router.get("/me", response_model=HRProfileOut)
 def me(

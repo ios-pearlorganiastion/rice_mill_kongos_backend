@@ -1,4 +1,4 @@
-from datetime import date
+ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
@@ -137,9 +137,8 @@ def admin_list_all_appointments(
     date: date | None = Query(default=None, description="Filter by exact date"),
     from_date: date | None = Query(default=None, description="Filter from date"),
     to_date: date | None = Query(default=None, description="Filter to date"),
-    status: str | None = Query(default=None, description="Filter by status ('SCHEDULED', 'CANCELLED', 'COMPLETED')"),
+    status: str | None = Query(default=None, description="Filter by status ('SCHEDULED', 'BUSY_BLOCKED', 'CANCELLED', 'COMPLETED')"),
     staff_role: str | None = Query(default=None, description="Filter by staff role (e.g. 'weighbridge', 'checker')"),
-    include_blocked: bool = Query(default=False, description="Whether to include admin busy/blocked slots (default: False)"),
     db: Session = Depends(get_db),
     admin: User = Depends(require_roles("admin", "owner")),
 ):
@@ -150,7 +149,6 @@ def admin_list_all_appointments(
         to_date=to_date,
         status=status,
         staff_role=staff_role,
-        include_blocked=include_blocked,
     )
     return [_out(a) for a in appts]
 
@@ -180,41 +178,6 @@ def admin_block_slot(
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     return _out(appt)
-
-
-# ---------- 6b. Admin View Blocked / Busy Slots ----------
-@router.get(
-    "/admin/blocked-slots",
-    response_model=list[AppointmentOut],
-    summary="Admin: View All Blocked / Busy Slots",
-    description="Returns all time slots that were marked as busy/blocked by Admin/Owner.",
-)
-def admin_list_blocked_slots(
-    date: date | None = Query(default=None, description="Filter by date"),
-    db: Session = Depends(get_db),
-    admin: User = Depends(require_roles("admin", "owner")),
-):
-    blocks = service.list_blocked_slots(db, meeting_date=date)
-    return [_out(b) for b in blocks]
-
-
-# ---------- 6c. Admin Unblock Slot ----------
-@router.delete(
-    "/admin/blocked-slots/{block_id}",
-    summary="Admin: Unblock a Slot (Make Available Again)",
-    description="Removes an administrative busy block so the slot becomes available for staff to book again.",
-)
-def admin_unblock_slot(
-    block_id: int,
-    db: Session = Depends(get_db),
-    admin: User = Depends(require_roles("admin", "owner")),
-):
-    try:
-        service.unblock_slot_by_admin(db, block_id=block_id, admin=admin)
-    except LookupError as e:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
-    return {"detail": "Slot successfully unblocked and is now available for staff booking"}
-
 
 
 # ---------- 7. Admin Cancel Any Appointment ----------
