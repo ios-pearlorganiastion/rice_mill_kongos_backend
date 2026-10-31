@@ -1,0 +1,11 @@
+.git
+.gitignore
+Dockerfile
+.dockerignore
+# Local settings stay out of the image; the server passes its own as environment variables.
+.env
+venv
+.venv
+__pycache__
+*.pyc
+uploads
