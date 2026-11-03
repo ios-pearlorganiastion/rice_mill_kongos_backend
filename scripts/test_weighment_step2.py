@@ -57,7 +57,7 @@ def run_tests():
             reference_number="PO-2026-WB01",
             challan_number="CH-WB-881",
             expected_quantity=Decimal("150.00"),
-            expected_quantity_unit=QuantityUnit.QUINTALS,
+            expected_quantity_unit=QuantityUnit.QUINTALS,  
             expected_bags=300,
             remarks="Arrived for weighment testing",
         )
