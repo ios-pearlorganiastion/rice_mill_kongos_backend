@@ -56,4 +56,22 @@ class TopicDetailOut(TopicOut):
     breadcrumbs: List[str] = []
 
 
+class TopicDropdownOption(BaseModel):
+    id: int
+    name: str
+    route: str
+    is_active: bool
+    parent_id: Optional[int] = None
+    parent_name: Optional[str] = None
+    label: str
+
+
+class TopicToggleStatusOut(BaseModel):
+    id: int
+    name: str
+    route: str
+    is_active: bool
+    message: str
+
+
 TopicTreeOut.model_rebuild()

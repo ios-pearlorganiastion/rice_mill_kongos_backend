@@ -263,3 +263,64 @@ def delete_topic(db: Session, topic: Topic, current_user_id: int, hard_delete: b
         soft_delete_recursive(topic)
 
     db.commit()
+
+
+def get_topic_dropdown_options(
+    db: Session,
+    only_active: bool = False,
+    only_parents: bool = False,
+) -> List[Dict[str, Any]]:
+    """Return flat list of topics formatted for UI dropdowns/select inputs."""
+    query = db.query(Topic).filter(Topic.is_deleted.is_(False))
+    if only_active:
+        query = query.filter(Topic.is_active.is_(True))
+    if only_parents:
+        query = query.filter(Topic.parent_id.is_(None))
+
+    topics = query.order_by(Topic.parent_id.asc(), Topic.order_index.asc(), Topic.name.asc()).all()
+    topic_map = {t.id: t for t in topics}
+
+    result = []
+    for t in topics:
+        parent = topic_map.get(t.parent_id) if t.parent_id else None
+        parent_name = parent.name if parent else None
+        label = f"{parent_name} > {t.name}" if parent_name else t.name
+
+        result.append({
+            "id": t.id,
+            "name": t.name,
+            "route": t.route,
+            "is_active": t.is_active,
+            "parent_id": t.parent_id,
+            "parent_name": parent_name,
+            "label": label,
+        })
+    return result
+
+
+def toggle_topic_status(db: Session, topic: Topic, current_user_id: int) -> Topic:
+    """Toggle is_active status of a topic and its children."""
+    new_status = not topic.is_active
+    topic.is_active = new_status
+    topic.updated_by = current_user_id
+
+    # If deactivating, also deactivate all descendants
+    if not new_status:
+        def deactivate_recursive(t: Topic):
+            for sub in t.sub_topics:
+                if not sub.is_deleted:
+                    sub.is_active = False
+                    sub.updated_by = current_user_id
+                    deactivate_recursive(sub)
+        deactivate_recursive(topic)
+    else:
+        # If activating a sub-topic, ensure parent is active too
+        curr_parent = topic.parent
+        while curr_parent and not curr_parent.is_deleted:
+            curr_parent.is_active = True
+            curr_parent.updated_by = current_user_id
+            curr_parent = curr_parent.parent
+
+    db.commit()
+    db.refresh(topic)
+    return topic

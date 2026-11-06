@@ -10,7 +10,9 @@ from app.topics.schemas import (
     SubtopicCreate,
     TopicCreate,
     TopicDetailOut,
+    TopicDropdownOption,
     TopicOut,
+    TopicToggleStatusOut,
     TopicTreeOut,
     TopicUpdate,
 )
@@ -95,7 +97,27 @@ def create_subtopic_under_parent(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
 
-# ---------- 4. Dynamic Endpoint: Get Topic / Sub-topic by its Route (e.g. /hrms or /hrms/attendance) ----------
+# ---------- 4. Flat Topic Dropdown Options for UI Forms ----------
+@router.get(
+    "/options/dropdown",
+    response_model=List[TopicDropdownOption],
+    summary="Admin: Get Flat Topic Options for Dropdowns/Selects",
+    description="Returns a lightweight flat list of topics formatted with UI labels (e.g. 'HRMS > Attendance') for frontend select inputs.",
+)
+def get_topic_dropdown_options(
+    only_active: bool = Query(default=True, description="Filter only active topics"),
+    only_parents: bool = Query(default=False, description="Filter only parent topics (useful for parent-selector dropdown)"),
+    current_user: User = Depends(require_roles("admin", "owner")),
+    db: Session = Depends(get_db),
+):
+    return service.get_topic_dropdown_options(
+        db=db,
+        only_active=only_active,
+        only_parents=only_parents,
+    )
+
+
+# ---------- 5. Dynamic Endpoint: Get Topic / Sub-topic by its Route ----------
 @router.get(
     "/{route_path:path}",
     response_model=TopicDetailOut,
@@ -120,7 +142,36 @@ def get_topic_by_route(
     return service.get_topic_context(topic)
 
 
-# ---------- 5. Dynamic Endpoint: Update Topic / Sub-topic by Route Path ----------
+# ---------- 6. Toggle Topic Status (Enable / Disable) ----------
+@router.patch(
+    "/{route_path:path}/status",
+    response_model=TopicToggleStatusOut,
+    summary="Admin: Toggle Topic Status (Enable / Disable)",
+    description="Quickly enable or disable a topic from the sidebar. If a parent is deactivated, its child sub-topics are also deactivated.",
+)
+def toggle_topic_status(
+    route_path: str,
+    current_user: User = Depends(require_roles("admin", "owner")),
+    db: Session = Depends(get_db),
+):
+    topic = service.get_topic_by_path_or_id(db, route_path)
+    if not topic:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Topic with route '{route_path}' was not found.",
+        )
+    updated = service.toggle_topic_status(db, topic, current_user.id)
+    state_str = "activated" if updated.is_active else "deactivated"
+    return {
+        "id": updated.id,
+        "name": updated.name,
+        "route": updated.route,
+        "is_active": updated.is_active,
+        "message": f"Topic '{updated.name}' ({updated.route}) successfully {state_str}.",
+    }
+
+
+# ---------- 7. Dynamic Endpoint: Update Topic / Sub-topic by Route Path ----------
 @router.put(
     "/{route_path:path}",
     response_model=TopicOut,
@@ -146,7 +197,7 @@ def update_topic_by_route(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
 
-# ---------- 6. Dynamic Endpoint: Delete Topic / Sub-topic by Route Path ----------
+# ---------- 8. Dynamic Endpoint: Delete Topic / Sub-topic by Route Path ----------
 @router.delete(
     "/{route_path:path}",
     summary="Admin: Delete Topic / Sub-topic by Route Path (e.g. /hrms or /hrms/attendance)",
