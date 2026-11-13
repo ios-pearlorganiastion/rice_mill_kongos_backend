@@ -29,20 +29,26 @@ class GateInwardEntry(Base, AuditMixin):
         DateTime(timezone=True), server_default=func.now(), index=True, nullable=False
     )
 
+    # Procurement Channel (Govt Tender vs Private Vendor)
+    procurement_channel: Mapped[str] = mapped_column(String(50), default="Government Tender", nullable=False)
+    mandi_name: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    tender_number: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    unit_price: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
+
     # Vehicle and Transporter Details
     vehicle_number: Mapped[str] = mapped_column(String(20), index=True, nullable=False)
-    driver_name: Mapped[str] = mapped_column(String(100), nullable=False)
-    driver_mobile: Mapped[str] = mapped_column(String(15), nullable=False)
-    transporter_name: Mapped[str] = mapped_column(String(150), nullable=False)
+    driver_name: Mapped[str] = mapped_column(String(100), default="Driver", nullable=False)
+    driver_mobile: Mapped[str] = mapped_column(String(15), default="", nullable=False)
+    transporter_name: Mapped[str] = mapped_column(String(150), default="", nullable=False)
 
     # Material Information
     material_type: Mapped[str] = mapped_column(String(50), nullable=False)
     material_type_other: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
     # Source / Vendor Information
-    source_type: Mapped[str] = mapped_column(String(50), nullable=False)
-    source_name: Mapped[str] = mapped_column(String(150), nullable=False)
-    source_location: Mapped[str] = mapped_column(String(255), nullable=False)
+    source_type: Mapped[str] = mapped_column(String(50), default="Supplier", nullable=False)
+    source_name: Mapped[str] = mapped_column(String(150), default="", nullable=False)
+    source_location: Mapped[str] = mapped_column(String(255), default="", nullable=False)
 
     # Documentation & Reference
     reference_number: Mapped[str | None] = mapped_column(String(100), nullable=True)  # PO / Govt Allocation / Transfer Ref

@@ -34,6 +34,10 @@ def _inward_out(db: Session, entry: GateInwardEntry) -> GateInwardOut:
     return GateInwardOut(
         id=entry.id,
         gate_token=entry.gate_token,
+        procurement_channel=getattr(entry, "procurement_channel", "Government Tender"),
+        mandi_name=getattr(entry, "mandi_name", None),
+        tender_number=getattr(entry, "tender_number", None),
+        unit_price=getattr(entry, "unit_price", None),
         arrival_date_time=entry.arrival_date_time,
         vehicle_number=entry.vehicle_number,
         driver_name=entry.driver_name,

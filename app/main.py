@@ -20,8 +20,27 @@ from app.staff.sales_dispatch_incharge.router import router as sales_dispatch_in
 from app.staff.weighbridge.router import router as weighbridge_router
 from app.topics.router import router as topics_router
 
-# Ensure tables are created
-Base.metadata.create_all(bind=engine)
+# Ensure tables are created and updated
+def init_db():
+    try:
+        Base.metadata.create_all(bind=engine)
+        from sqlalchemy import inspect, text
+        inspector = inspect(engine)
+        if "gate_inward_entries" in inspector.get_table_names():
+            cols = {c["name"] for c in inspector.get_columns("gate_inward_entries")}
+            with engine.begin() as conn:
+                if "procurement_channel" not in cols:
+                    conn.execute(text("ALTER TABLE gate_inward_entries ADD COLUMN procurement_channel VARCHAR(50) DEFAULT 'Government Tender'"))
+                if "mandi_name" not in cols:
+                    conn.execute(text("ALTER TABLE gate_inward_entries ADD COLUMN mandi_name VARCHAR(150)"))
+                if "tender_number" not in cols:
+                    conn.execute(text("ALTER TABLE gate_inward_entries ADD COLUMN tender_number VARCHAR(100)"))
+                if "unit_price" not in cols:
+                    conn.execute(text("ALTER TABLE gate_inward_entries ADD COLUMN unit_price NUMERIC(10, 2)"))
+    except Exception as e:
+        print(f"[WARNING] Database connection / migration notice: {e}")
+
+init_db()
 
 app = FastAPI(title="Kognos Rice Mill API")
 

@@ -67,22 +67,45 @@ class GateInwardService:
         arrival_time = data.arrival_date_time or datetime.now(timezone.utc)
         gate_token = self.generate_gate_token(db, target_date=arrival_time)
 
+        proc_channel = (
+            data.procurement_channel.value
+            if hasattr(data.procurement_channel, "value")
+            else str(data.procurement_channel)
+        )
+        mandi_name = data.mandi_name.strip() if data.mandi_name else None
+        tender_num = (
+            data.tender_number.strip()
+            if data.tender_number
+            else (data.reference_number.strip() if data.reference_number else None)
+        )
+        unit_price = data.unit_price
+
+        src_name = data.source_name.strip() if data.source_name else (mandi_name or "Direct Source")
+        src_loc = data.source_location.strip() if data.source_location else (mandi_name or "Direct Location")
+        drv_name = data.driver_name.strip() if data.driver_name else "Driver"
+        drv_mob = data.driver_mobile.strip() if data.driver_mobile else ""
+        trans_name = data.transporter_name.strip() if data.transporter_name else ""
+
         entry = GateInwardEntry(
             gate_token=gate_token,
             arrival_date_time=arrival_time,
+            procurement_channel=proc_channel,
+            mandi_name=mandi_name,
+            tender_number=tender_num,
+            unit_price=unit_price,
             vehicle_number=vehicle_num,
-            driver_name=data.driver_name.strip(),
-            driver_mobile=data.driver_mobile.strip(),
-            transporter_name=data.transporter_name.strip(),
+            driver_name=drv_name,
+            driver_mobile=drv_mob,
+            transporter_name=trans_name,
             material_type=data.material_type.value,
             material_type_other=data.material_type_other.strip() if data.material_type_other else None,
-            source_type=data.source_type.value,
-            source_name=data.source_name.strip(),
-            source_location=data.source_location.strip(),
-            reference_number=data.reference_number.strip() if data.reference_number else None,
+            source_type=data.source_type.value if data.source_type else "Supplier",
+            source_name=src_name,
+            source_location=src_loc,
+            reference_number=tender_num,
             challan_number=data.challan_number.strip() if data.challan_number else None,
             expected_quantity=data.expected_quantity,
-            expected_quantity_unit=data.expected_quantity_unit.value,
+            expected_quantity_unit=data.expected_quantity_unit.value if hasattr(data.expected_quantity_unit, "value") else str(data.expected_quantity_unit),
             expected_bags=data.expected_bags,
             remarks=data.remarks.strip() if data.remarks else None,
             status="REGISTERED",
@@ -188,6 +211,19 @@ class GateInwardService:
                 f"Cannot edit Gate Inward entry once it has moved to status '{entry.status}'. Only 'REGISTERED' entries can be edited."
             )
 
+        if data.procurement_channel is not None:
+            entry.procurement_channel = (
+                data.procurement_channel.value
+                if hasattr(data.procurement_channel, "value")
+                else str(data.procurement_channel)
+            )
+        if data.mandi_name is not None:
+            entry.mandi_name = data.mandi_name.strip() or None
+        if data.tender_number is not None:
+            entry.tender_number = data.tender_number.strip() or None
+        if data.unit_price is not None:
+            entry.unit_price = data.unit_price
+
         if data.vehicle_number is not None:
             clean_vnum = data.vehicle_number.strip().upper().replace(" ", "")
             # Check if this new number conflicts with an active entry
@@ -287,6 +323,10 @@ class GateInwardService:
         return GatePassOut(
             gate_token=entry.gate_token,
             mill_name="Kongos Rice Mill",
+            procurement_channel=getattr(entry, "procurement_channel", "Government Tender"),
+            mandi_name=getattr(entry, "mandi_name", None),
+            tender_number=getattr(entry, "tender_number", None),
+            unit_price=getattr(entry, "unit_price", None),
             arrival_date_time=entry.arrival_date_time,
             vehicle_number=entry.vehicle_number,
             driver_name=entry.driver_name,
