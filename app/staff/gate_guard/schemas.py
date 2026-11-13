@@ -166,8 +166,9 @@ def _normalize_quantity_unit(v: Any) -> Any:
 class GateInwardCreate(BaseModel):
     # Channel & Mandi (PDF Specifics)
     procurement_channel: ProcurementChannel = Field(
-        default=ProcurementChannel.GOVERNMENT_TENDER,
-        description="Channel of procurement: Government Tender or Private Vendor",
+        ...,
+        description="Channel of procurement: Government Tender or Private Vendor (Mandatory)",
+        examples=["Government Tender", "Private Vendor"],
     )
     mandi_name: str | None = Field(default=None, max_length=150, description="Mandi yard of origin")
     tender_number: str | None = Field(default=None, max_length=100, description="Government Tender number / Challan receipt")
@@ -193,9 +194,15 @@ class GateInwardCreate(BaseModel):
     @field_validator("procurement_channel", mode="before")
     @classmethod
     def validate_procurement_channel(cls, v: Any) -> Any:
-        if v is None or v == "":
-            return ProcurementChannel.GOVERNMENT_TENDER
-        return _normalize_procurement_channel(v)
+        if v is None or (isinstance(v, str) and not v.strip()):
+            raise ValueError("Procurement channel is mandatory. Please select 'Government Tender' or 'Private Vendor'.")
+        normalized = _normalize_procurement_channel(v)
+        if not isinstance(normalized, ProcurementChannel):
+            try:
+                normalized = ProcurementChannel(str(v).strip())
+            except Exception:
+                raise ValueError("Invalid procurement channel. Must be 'Government Tender' or 'Private Vendor'.")
+        return normalized
 
     @field_validator("material_type", mode="before")
     @classmethod
