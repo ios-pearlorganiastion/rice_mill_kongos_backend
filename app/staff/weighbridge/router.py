@@ -67,22 +67,30 @@ def _record_out(db: Session, record: WeighmentRecord) -> WeighmentRecordOut:
         if duser:
             disc_rev_name = duser.full_name
 
+    proc_channel = "Government Tender"
+    mandi_name = None
+    tender_num = None
+    unit_price = None
     material_type = ""
     source_name = ""
-    if record.gate_inward_entry:
-        material_type = record.gate_inward_entry.material_type
-        source_name = record.gate_inward_entry.source_name
-    else:
-        entry = db.query(GateInwardEntry).filter(GateInwardEntry.id == record.inward_id).first()
-        if entry:
-            material_type = entry.material_type
-            source_name = entry.source_name
+    entry = record.gate_inward_entry or db.query(GateInwardEntry).filter(GateInwardEntry.id == record.inward_id).first()
+    if entry:
+        proc_channel = getattr(entry, "procurement_channel", "Government Tender")
+        mandi_name = getattr(entry, "mandi_name", None)
+        tender_num = getattr(entry, "tender_number", None)
+        unit_price = getattr(entry, "unit_price", None)
+        material_type = entry.material_type
+        source_name = entry.source_name
 
     return WeighmentRecordOut(
         id=record.id,
         inward_id=record.inward_id,
         gate_token=record.gate_token,
         vehicle_number=record.vehicle_number,
+        procurement_channel=proc_channel,
+        mandi_name=mandi_name,
+        tender_number=tender_num,
+        unit_price=unit_price,
         material_type=material_type,
         source_name=source_name,
         status=record.status,

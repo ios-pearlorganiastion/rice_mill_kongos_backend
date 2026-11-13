@@ -43,15 +43,19 @@ class WeighbridgeTokenResponse(StaffTokenBase):
 class WeighbridgeLookupOut(BaseModel):
     inward_id: int
     gate_token: str
+    procurement_channel: str = "Government Tender"
+    mandi_name: str | None = None
+    tender_number: str | None = None
+    unit_price: Decimal | None = None
     vehicle_number: str
-    driver_name: str
-    driver_mobile: str
-    transporter_name: str
-    material_type: str
+    driver_name: str | None = None
+    driver_mobile: str | None = None
+    transporter_name: str | None = None
+    material_type: str = "Paddy"
     material_type_other: str | None = None
-    source_type: str
-    source_name: str
-    source_location: str
+    source_type: str = "Supplier"
+    source_name: str | None = None
+    source_location: str | None = None
     reference_number: str | None = None
     challan_number: str | None = None
     expected_quantity: Decimal | None = None
@@ -71,6 +75,9 @@ class WeighbridgeLookupOut(BaseModel):
 class GrossWeighmentCreate(BaseModel):
     gate_token: str = Field(..., min_length=4, max_length=32, description="Gate Token e.g. GIN-20261022-0001 or vehicle number")
     gross_weight: Decimal = Field(..., gt=0, description="Gross loaded vehicle weight in KG (e.g. 25000.00)")
+    mandi_name: str | None = Field(default=None, max_length=150, description="Mandi yard of origin (PDF Step 3)")
+    tender_number: str | None = Field(default=None, max_length=100, description="Tender / Challan receipt number")
+    unit_price: Decimal | None = Field(default=None, ge=0, description="Price per kg/quintal if applicable")
     slip_number: str | None = Field(default=None, max_length=50, description="Optional weighbridge indicator slip number. Auto-generated if omitted.")
     is_manual_override: bool = Field(default=False, description="True if weight reading was entered manually without indicator capture")
     remarks: str | None = Field(default=None, max_length=500)
@@ -96,8 +103,12 @@ class WeighmentRecordOut(BaseModel):
     inward_id: int
     gate_token: str
     vehicle_number: str
+    procurement_channel: str = "Government Tender"
+    mandi_name: str | None = None
+    tender_number: str | None = None
+    unit_price: Decimal | None = None
     material_type: str
-    source_name: str
+    source_name: str | None = None
     status: str
 
     # Gross details
@@ -144,14 +155,18 @@ class WeighbridgeSlipOut(BaseModel):
     slip_title: str
     slip_number: str
     gate_token: str
+    procurement_channel: str = "Government Tender"
+    mandi_name: str | None = None
+    tender_number: str | None = None
+    unit_price: Decimal | None = None
     vehicle_number: str
-    driver_name: str
-    driver_mobile: str
-    transporter_name: str
-    material_type: str
-    source_type: str
-    source_name: str
-    source_location: str
+    driver_name: str | None = None
+    driver_mobile: str | None = None
+    transporter_name: str | None = None
+    material_type: str = "Paddy"
+    source_type: str = "Supplier"
+    source_name: str | None = None
+    source_location: str | None = None
     reference_number: str | None = None
     challan_number: str | None = None
 
@@ -184,12 +199,15 @@ class WeighbridgeSlipOut(BaseModel):
 class PendingWeighmentQueueItem(BaseModel):
     inward_id: int
     gate_token: str
+    procurement_channel: str = "Government Tender"
+    mandi_name: str | None = None
+    tender_number: str | None = None
     vehicle_number: str
-    driver_name: str
-    driver_mobile: str
-    transporter_name: str
-    material_type: str
-    source_name: str
+    driver_name: str | None = None
+    driver_mobile: str | None = None
+    transporter_name: str | None = None
+    material_type: str = "Paddy"
+    source_name: str | None = None
     expected_quantity: Decimal | None = None
     expected_quantity_unit: str = "Quintals"
     expected_bags: int | None = None

@@ -165,6 +165,10 @@ class WeighmentService:
         return WeighbridgeLookupOut(
             inward_id=entry.id,
             gate_token=entry.gate_token,
+            procurement_channel=getattr(entry, "procurement_channel", "Government Tender"),
+            mandi_name=getattr(entry, "mandi_name", None),
+            tender_number=getattr(entry, "tender_number", None),
+            unit_price=getattr(entry, "unit_price", None),
             vehicle_number=entry.vehicle_number,
             driver_name=entry.driver_name,
             driver_mobile=entry.driver_mobile,
@@ -238,8 +242,14 @@ class WeighmentService:
         )
         record.created_by = user_id
 
-        # Update entry status
+        # Update entry status and optional mandi/tender details
         entry.status = "WEIGHMENT_GROSS_DONE"
+        if data.mandi_name:
+            entry.mandi_name = data.mandi_name.strip()
+        if data.tender_number:
+            entry.tender_number = data.tender_number.strip()
+        if data.unit_price is not None:
+            entry.unit_price = data.unit_price
         entry.updated_by = user_id
 
         db.add(record)
@@ -471,6 +481,10 @@ class WeighmentService:
             slip_title=slip_title,
             slip_number=active_slip_num,
             gate_token=record.gate_token,
+            procurement_channel=getattr(entry, "procurement_channel", "Government Tender"),
+            mandi_name=getattr(entry, "mandi_name", None),
+            tender_number=getattr(entry, "tender_number", None),
+            unit_price=getattr(entry, "unit_price", None),
             vehicle_number=record.vehicle_number,
             driver_name=entry.driver_name,
             driver_mobile=entry.driver_mobile,
@@ -556,6 +570,9 @@ class WeighmentService:
             PendingWeighmentQueueItem(
                 inward_id=e.id,
                 gate_token=e.gate_token,
+                procurement_channel=getattr(e, "procurement_channel", "Government Tender"),
+                mandi_name=getattr(e, "mandi_name", None),
+                tender_number=getattr(e, "tender_number", None),
                 vehicle_number=e.vehicle_number,
                 driver_name=e.driver_name,
                 driver_mobile=e.driver_mobile,
@@ -590,6 +607,9 @@ class WeighmentService:
             PendingWeighmentQueueItem(
                 inward_id=e.id,
                 gate_token=e.gate_token,
+                procurement_channel=getattr(e, "procurement_channel", "Government Tender"),
+                mandi_name=getattr(e, "mandi_name", None),
+                tender_number=getattr(e, "tender_number", None),
                 vehicle_number=e.vehicle_number,
                 driver_name=e.driver_name,
                 driver_mobile=e.driver_mobile,

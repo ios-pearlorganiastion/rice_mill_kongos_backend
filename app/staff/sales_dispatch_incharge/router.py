@@ -104,6 +104,7 @@ def update(
     db: Session = Depends(get_db),
     owner: User = Depends(require_roles("owner", "admin")),
 ):
+
     if profile_pic is not None and not profile_pic.filename:
         profile_pic = None
     try:
