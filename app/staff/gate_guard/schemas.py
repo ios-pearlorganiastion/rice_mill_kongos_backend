@@ -228,7 +228,26 @@ class GateInwardCreate(BaseModel):
             return None
         return v
 
-    @field_validator("reference_number", "challan_number", "material_type_other", "remarks", mode="before")
+    @field_validator("driver_name", mode="before")
+    @classmethod
+    def validate_driver_name(cls, v: Any) -> Any:
+        if isinstance(v, str) and not v.strip():
+            return "Driver"
+        return v or "Driver"
+
+    @field_validator(
+        "reference_number",
+        "challan_number",
+        "material_type_other",
+        "remarks",
+        "mandi_name",
+        "tender_number",
+        "driver_mobile",
+        "transporter_name",
+        "source_name",
+        "source_location",
+        mode="before",
+    )
     @classmethod
     def empty_str_to_none(cls, v: Any) -> Any:
         if isinstance(v, str) and not v.strip():
@@ -292,7 +311,26 @@ class GateInwardUpdate(BaseModel):
             return None
         return v
 
-    @field_validator("reference_number", "challan_number", "material_type_other", "remarks", mode="before")
+    @field_validator("driver_name", mode="before")
+    @classmethod
+    def validate_driver_name(cls, v: Any) -> Any:
+        if isinstance(v, str) and not v.strip():
+            return "Driver"
+        return v or "Driver"
+
+    @field_validator(
+        "reference_number",
+        "challan_number",
+        "material_type_other",
+        "remarks",
+        "mandi_name",
+        "tender_number",
+        "driver_mobile",
+        "transporter_name",
+        "source_name",
+        "source_location",
+        mode="before",
+    )
     @classmethod
     def empty_str_to_none(cls, v: Any) -> Any:
         if isinstance(v, str) and not v.strip():
@@ -336,6 +374,8 @@ class GateInwardOut(BaseModel):
     created_by_name: str | None = None
     cancellation_reason: str | None = None
     cancelled_at: datetime | None = None
+    barcode_data: str | None = None
+    barcode_image: str | None = None
 
 
 class GatePassOut(BaseModel):

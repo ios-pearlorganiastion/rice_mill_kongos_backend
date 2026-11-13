@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.deps import require_roles
 from app.auth.models import User
+from app.core.barcode import generate_barcode_base64
 from app.core.database import get_db
 from app.staff.base_service import clean_optional, profile_fields
 from app.staff.gate_guard.models import GateGuardProfile, GateInwardEntry
@@ -60,6 +61,8 @@ def _inward_out(db: Session, entry: GateInwardEntry) -> GateInwardOut:
         created_by_name=created_by_name,
         cancellation_reason=entry.cancellation_reason,
         cancelled_at=entry.cancelled_at,
+        barcode_data=entry.gate_token,
+        barcode_image=generate_barcode_base64(entry.gate_token) if entry.gate_token else None,
     )
 
 
