@@ -11,6 +11,8 @@ from app.staff.gate_guard.models import GateGuardProfile, GateInwardEntry
 from app.staff.gate_guard.schemas import (
     GateGuardProfileOut,
     GateGuardStatusRequest,
+    GateGuardVehicleEntryCreate,
+    GateGuardVehicleVerifyOut,
     GateInwardCancel,
     GateInwardCreate,
     GateInwardOut,
@@ -89,6 +91,29 @@ OPERATIONAL_ROLES = (
     "owner",
 )
 GATE_OPERATOR_ROLES = ("gate_guard", "admin", "owner")
+
+
+# ========================================================
+# Revised Workflow: Step 2 Gate Entry Verification
+# ========================================================
+
+@router.post("/inward/verify-entry", response_model=GateGuardVehicleVerifyOut)
+def verify_gate_entry(
+    data: GateGuardVehicleEntryCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles(*GATE_OPERATOR_ROLES)),
+):
+    """
+    Step 2: Gate Guard enters vehicle number to verify against Weighbridge registration.
+    Rejects unregistered vehicles.
+    Updates status to GATE_ENTRY_COMPLETED with entry timestamp.
+    """
+    try:
+        return gate_inward_service.verify_and_complete_gate_entry(db, data, current_user.id)
+    except LookupError as e:
+        raise _not_found(e)
+    except ValueError as e:
+        raise _bad_request(e)
 
 
 @router.post("/inward", response_model=GateInwardOut, status_code=status.HTTP_201_CREATED)

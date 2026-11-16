@@ -34,6 +34,7 @@ class GateInwardEntry(Base, AuditMixin):
     mandi_name: Mapped[str | None] = mapped_column(String(150), nullable=True)
     tender_number: Mapped[str | None] = mapped_column(String(100), nullable=True)
     unit_price: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
+    private_procurement_details: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     # Vehicle and Transporter Details
     vehicle_number: Mapped[str] = mapped_column(String(20), index=True, nullable=False)
@@ -42,7 +43,7 @@ class GateInwardEntry(Base, AuditMixin):
     transporter_name: Mapped[str] = mapped_column(String(150), default="", nullable=False)
 
     # Material Information
-    material_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    material_type: Mapped[str] = mapped_column(String(50), default="Paddy", nullable=False)
     material_type_other: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
     # Source / Vendor Information
@@ -63,10 +64,20 @@ class GateInwardEntry(Base, AuditMixin):
     status: Mapped[str] = mapped_column(String(30), default="REGISTERED", index=True, nullable=False)
     remarks: Mapped[str | None] = mapped_column(Text, nullable=True)
 
+    # Gate Verification Tracking (Step 2)
+    gate_entry_date_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    gate_verified_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+
+    # Supervisor Mandi Tracking (Step 3)
+    mandi_updated_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    mandi_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
     # Cancellation audit
     cancellation_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     cancelled_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
 
     cancelled_by_user: Mapped["User | None"] = relationship("User", foreign_keys=[cancelled_by])
+    gate_verified_by_user: Mapped["User | None"] = relationship("User", foreign_keys=[gate_verified_by])
+    mandi_updated_by_user: Mapped["User | None"] = relationship("User", foreign_keys=[mandi_updated_by])
 

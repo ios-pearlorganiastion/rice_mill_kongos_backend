@@ -201,3 +201,60 @@ class PendingWeighmentQueueItem(BaseModel):
     gross_date_time: datetime | None = None
     gross_slip_number: str | None = None
 
+
+# ========================================================
+# Revised Workflow: Step 1 & Step 3 Inward Schemas
+# ========================================================
+
+class WeighbridgeInwardRegisterCreate(BaseModel):
+    vehicle_number: str = Field(..., min_length=4, max_length=20, examples=["UP32AB1234"])
+    driver_name: str = Field(..., min_length=2, max_length=100, description="Driver's name")
+    material_type: str = Field(..., min_length=1, max_length=100, description="Material type (open string)")
+    expected_quantity_unit: str = Field(default="Quintals", max_length=50, description="Unit (open string)")
+    arrival_date_time: datetime | None = None
+    transporter_name: str | None = Field(default=None, max_length=150)
+    procurement_channel: str = Field(..., description="Government or Private")
+    gross_weight: Decimal = Field(..., gt=0, description="Gross loaded vehicle weight in KG")
+    remarks: str | None = Field(default=None, max_length=500)
+    challan_number: str | None = Field(default=None, max_length=100, description="Optional Challan Number for Government Procurement")
+    private_procurement_details: str | None = Field(default=None, max_length=500, description="String for Private Procurement details")
+
+
+class WeighbridgeInwardRegisterOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    inward_id: int
+    gate_token: str
+    vehicle_number: str
+    driver_name: str
+    transporter_name: str | None = None
+    material_type: str
+    expected_quantity_unit: str
+    procurement_channel: str
+    gross_weight_kg: Decimal
+    gross_slip_number: str
+    arrival_date_time: datetime
+    status: str
+    challan_number: str | None = None
+    private_procurement_details: str | None = None
+    remarks: str | None = None
+    barcode_data: str
+    barcode_image: str | None = None
+
+
+class SupervisorMandiUpdate(BaseModel):
+    mandi_name: str = Field(..., min_length=2, max_length=150, description="Mandi yard of origin")
+    remarks: str | None = Field(default=None, max_length=500)
+
+
+class SupervisorMandiUpdateOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    inward_id: int
+    gate_token: str
+    vehicle_number: str
+    mandi_name: str
+    status: str
+    mandi_updated_at: datetime | None = None
+    remarks: str | None = None
+

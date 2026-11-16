@@ -7,11 +7,16 @@ from app.auth.models import User
 from app.core.barcode import generate_barcode_base64
 from app.staff.base_service import StaffService
 from app.staff.gate_guard.models import GateInwardEntry
+from app.staff.gate_guard.service import GateInwardService
 from app.staff.weighbridge.models import WeighbridgeProfile, WeighmentRecord
 from app.staff.weighbridge.schemas import (
     GrossWeighmentCreate,
     PendingWeighmentQueueItem,
+    SupervisorMandiUpdate,
+    SupervisorMandiUpdateOut,
     TareWeighmentCreate,
+    WeighbridgeInwardRegisterCreate,
+    WeighbridgeInwardRegisterOut,
     WeighbridgeLookupOut,
     WeighbridgeSlipOut,
 )
@@ -607,6 +612,148 @@ class WeighmentService:
             )
             for rec, e in records
         ]
+
+    # ========================================================
+    # Revised Workflow: Step 1 Registration & Step 3 Mandi
+    # ========================================================
+
+    def register_inward_truck(
+        self, db: Session, data: WeighbridgeInwardRegisterCreate, user_id: int
+    ) -> WeighbridgeInwardRegisterOut:
+        vnum = data.vehicle_number.strip().upper().replace(" ", "")
+
+        # 1. Prevent duplicate active registration
+        active = (
+            db.query(GateInwardEntry)
+            .filter(
+                GateInwardEntry.vehicle_number == vnum,
+                GateInwardEntry.status.notin_(["COMPLETED", "CANCELLED"]),
+                GateInwardEntry.is_deleted.is_(False),
+            )
+            .first()
+        )
+        if active:
+            raise ValueError(
+                f"Vehicle '{vnum}' is already actively registered under token '{active.gate_token}' (Status: {active.status})."
+            )
+
+        arrival_time = data.arrival_date_time or datetime.now(timezone.utc)
+        gate_token = GateInwardService.generate_gate_token(db, target_date=arrival_time)
+        gross_slip = self.generate_gross_slip_number(db, target_date=arrival_time)
+
+        # 2. Create GateInwardEntry with WEIGHBRIDGE_REGISTERED status
+        inward_entry = GateInwardEntry(
+            gate_token=gate_token,
+            arrival_date_time=arrival_time,
+            procurement_channel=data.procurement_channel.strip(),
+            vehicle_number=vnum,
+            driver_name=data.driver_name.strip(),
+            transporter_name=data.transporter_name.strip() if data.transporter_name else "",
+            material_type=data.material_type.strip(),
+            expected_quantity_unit=data.expected_quantity_unit.strip(),
+            challan_number=data.challan_number.strip() if data.challan_number else None,
+            private_procurement_details=data.private_procurement_details.strip() if data.private_procurement_details else None,
+            status="WEIGHBRIDGE_REGISTERED",
+            remarks=data.remarks.strip() if data.remarks else None,
+        )
+        inward_entry.created_by = user_id
+        db.add(inward_entry)
+        db.flush()
+
+        # 3. Create initial WeighmentRecord capturing gross weight
+        gross_wt = Decimal(data.gross_weight)
+        weighment_rec = WeighmentRecord(
+            inward_id=inward_entry.id,
+            gate_token=gate_token,
+            vehicle_number=vnum,
+            gross_weight=gross_wt,
+            gross_date_time=arrival_time,
+            gross_slip_number=gross_slip,
+            gross_operator_id=user_id,
+            gross_manual_override=False,
+            gross_remarks=data.remarks.strip() if data.remarks else None,
+            status="GROSS_RECORDED",
+        )
+        weighment_rec.created_by = user_id
+        db.add(weighment_rec)
+        db.commit()
+        db.refresh(inward_entry)
+        db.refresh(weighment_rec)
+
+        return WeighbridgeInwardRegisterOut(
+            inward_id=inward_entry.id,
+            gate_token=inward_entry.gate_token,
+            vehicle_number=inward_entry.vehicle_number,
+            driver_name=inward_entry.driver_name,
+            transporter_name=inward_entry.transporter_name,
+            material_type=inward_entry.material_type,
+            expected_quantity_unit=inward_entry.expected_quantity_unit,
+            procurement_channel=inward_entry.procurement_channel,
+            gross_weight_kg=gross_wt,
+            gross_slip_number=gross_slip,
+            arrival_date_time=inward_entry.arrival_date_time,
+            status=inward_entry.status,
+            challan_number=inward_entry.challan_number,
+            private_procurement_details=inward_entry.private_procurement_details,
+            remarks=inward_entry.remarks,
+            barcode_data=inward_entry.gate_token,
+            barcode_image=generate_barcode_base64(inward_entry.gate_token),
+        )
+
+    def update_mandi_name(
+        self, db: Session, identifier: str, data: SupervisorMandiUpdate, user_id: int
+    ) -> SupervisorMandiUpdateOut:
+        entry = self.find_inward_entry(db, identifier)
+        if entry.status == "CANCELLED":
+            raise ValueError(f"Cannot update Mandi: Inward entry '{entry.gate_token}' is cancelled.")
+
+        entry.mandi_name = data.mandi_name.strip()
+        entry.mandi_updated_by = user_id
+        entry.mandi_updated_at = datetime.now(timezone.utc)
+        entry.status = "SUPERVISOR_UPDATED"
+        if data.remarks:
+            entry.remarks = f"{entry.remarks or ''} | Supervisor: {data.remarks.strip()}".strip(" |")
+
+        db.commit()
+        db.refresh(entry)
+
+        return SupervisorMandiUpdateOut(
+            inward_id=entry.id,
+            gate_token=entry.gate_token,
+            vehicle_number=entry.vehicle_number,
+            mandi_name=entry.mandi_name,
+            status=entry.status,
+            mandi_updated_at=entry.mandi_updated_at,
+            remarks=entry.remarks,
+        )
+
+    def list_inward_trucks(
+        self,
+        db: Session,
+        status_filter: str | None = None,
+        search: str | None = None,
+        skip: int = 0,
+        limit: int = 50,
+    ) -> tuple[list[GateInwardEntry], int]:
+        q = db.query(GateInwardEntry).filter(GateInwardEntry.is_deleted.is_(False))
+        if status_filter and isinstance(status_filter, str):
+            q = q.filter(GateInwardEntry.status == status_filter.strip().upper())
+        if search and isinstance(search, str):
+            s = f"%{search.strip().upper()}%"
+            q = q.filter(
+                or_(
+                    GateInwardEntry.vehicle_number.ilike(s),
+                    GateInwardEntry.gate_token.ilike(s),
+                    GateInwardEntry.driver_name.ilike(s),
+                    GateInwardEntry.transporter_name.ilike(s),
+                    GateInwardEntry.mandi_name.ilike(s),
+                )
+            )
+        total = q.count()
+        skip_val = skip if isinstance(skip, int) else 0
+        limit_val = limit if isinstance(limit, int) else 50
+        entries = q.order_by(GateInwardEntry.id.desc()).offset(skip_val).limit(limit_val).all()
+        return entries, total
 
 
 weighment_service = WeighmentService()

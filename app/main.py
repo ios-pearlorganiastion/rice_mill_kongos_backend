@@ -18,6 +18,7 @@ from app.staff.hr.router import router as hr_router
 from app.staff.packaging.router import router as packaging_router
 from app.staff.sales_dispatch_incharge.router import router as sales_dispatch_incharge_router
 from app.staff.weighbridge.router import router as weighbridge_router
+from app.staff.inward_workflow_router import router as inward_workflow_router
 from app.topics.router import router as topics_router
 
 # Ensure tables are created and updated
@@ -37,6 +38,16 @@ def init_db():
                     conn.execute(text("ALTER TABLE gate_inward_entries ADD COLUMN tender_number VARCHAR(100)"))
                 if "unit_price" not in cols:
                     conn.execute(text("ALTER TABLE gate_inward_entries ADD COLUMN unit_price NUMERIC(10, 2)"))
+                if "private_procurement_details" not in cols:
+                    conn.execute(text("ALTER TABLE gate_inward_entries ADD COLUMN private_procurement_details TEXT"))
+                if "gate_entry_date_time" not in cols:
+                    conn.execute(text("ALTER TABLE gate_inward_entries ADD COLUMN gate_entry_date_time TIMESTAMP WITH TIME ZONE"))
+                if "gate_verified_by" not in cols:
+                    conn.execute(text("ALTER TABLE gate_inward_entries ADD COLUMN gate_verified_by INTEGER REFERENCES users(id)"))
+                if "mandi_updated_by" not in cols:
+                    conn.execute(text("ALTER TABLE gate_inward_entries ADD COLUMN mandi_updated_by INTEGER REFERENCES users(id)"))
+                if "mandi_updated_at" not in cols:
+                    conn.execute(text("ALTER TABLE gate_inward_entries ADD COLUMN mandi_updated_at TIMESTAMP WITH TIME ZONE"))
     except Exception as e:
         print(f"[WARNING] Database connection / migration notice: {e}")
 
@@ -62,6 +73,7 @@ app.include_router(godown_incharge_router)
 app.include_router(packaging_router)
 app.include_router(sales_dispatch_incharge_router)
 app.include_router(weighbridge_router)
+app.include_router(inward_workflow_router)
 app.include_router(topics_router)
 app.mount("/media", StaticFiles(directory=UPLOAD_ROOT), name="media")
 

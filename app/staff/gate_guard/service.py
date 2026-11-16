@@ -7,10 +7,13 @@ from app.core.barcode import generate_barcode_base64, generate_barcode_svg_bytes
 from app.staff.base_service import StaffService
 from app.staff.gate_guard.models import GateGuardProfile, GateInwardEntry
 from app.staff.gate_guard.schemas import (
+    GateGuardVehicleEntryCreate,
+    GateGuardVehicleVerifyOut,
     GateInwardCreate,
     GateInwardUpdate,
     GatePassOut,
 )
+from app.staff.weighbridge.models import WeighmentRecord
 
 gate_guard_service = StaffService(
     role_name="gate_guard",
@@ -350,6 +353,77 @@ class GateInwardService:
     def get_barcode_svg(self, db: Session, identifier: str) -> bytes:
         entry = self.get_by_token_or_id(db, identifier)
         return generate_barcode_svg_bytes(entry.gate_token)
+
+    def verify_and_complete_gate_entry(
+        self, db: Session, data: GateGuardVehicleEntryCreate, user_id: int
+    ) -> GateGuardVehicleVerifyOut:
+        raw_vnum = data.vehicle_number.strip().upper()
+        clean_vnum = raw_vnum.replace(" ", "")
+        clean_no_hyphen = clean_vnum.replace("-", "")
+
+        # Find the active entry registered at weighbridge
+        entry = (
+            db.query(GateInwardEntry)
+            .filter(
+                or_(
+                    GateInwardEntry.vehicle_number == clean_vnum,
+                    GateInwardEntry.vehicle_number == clean_no_hyphen,
+                    func.replace(GateInwardEntry.vehicle_number, "-", "") == clean_no_hyphen,
+                    GateInwardEntry.gate_token == clean_vnum,
+                ),
+                GateInwardEntry.is_deleted.is_(False),
+            )
+            .order_by(GateInwardEntry.id.desc())
+            .first()
+        )
+
+        if not entry:
+            raise LookupError(
+                f"Vehicle '{data.vehicle_number}' is not registered. Please direct the vehicle to Weighbridge Operator for initial registration."
+            )
+
+        if entry.status != "WEIGHBRIDGE_REGISTERED":
+            if entry.status in ("GATE_ENTRY_COMPLETED", "SUPERVISOR_UPDATED", "WEIGHMENT_GROSS_DONE", "UNLOADING_DONE", "COMPLETED"):
+                entry_time_str = entry.gate_entry_date_time.strftime('%Y-%m-%d %H:%M') if entry.gate_entry_date_time else 'prior shift'
+                raise ValueError(
+                    f"Vehicle '{entry.vehicle_number}' has already completed Gate Entry on {entry_time_str} (Current Status: {entry.status})."
+                )
+            if entry.status == "CANCELLED":
+                raise ValueError(f"Vehicle '{entry.vehicle_number}' registration under token '{entry.gate_token}' was cancelled.")
+
+        # Complete gate entry
+        entry.status = "GATE_ENTRY_COMPLETED"
+        entry.gate_entry_date_time = datetime.now(timezone.utc)
+        entry.gate_verified_by = user_id
+        if data.remarks:
+            entry.remarks = f"{entry.remarks or ''} | Gate: {data.remarks.strip()}".strip(" |")
+
+        db.commit()
+        db.refresh(entry)
+
+        # Retrieve gross weight from linked weighment record
+        gross_wt = None
+        weigh_rec = db.query(WeighmentRecord).filter(WeighmentRecord.inward_id == entry.id).first()
+        if weigh_rec:
+            gross_wt = weigh_rec.gross_weight
+
+        guard_user = db.query(User).filter(User.id == user_id).first()
+        guard_name = guard_user.full_name if guard_user else None
+
+        return GateGuardVehicleVerifyOut(
+            inward_id=entry.id,
+            gate_token=entry.gate_token,
+            vehicle_number=entry.vehicle_number,
+            driver_name=entry.driver_name,
+            transporter_name=entry.transporter_name,
+            material_type=entry.material_type,
+            procurement_channel=entry.procurement_channel,
+            gross_weight_kg=gross_wt,
+            gate_entry_date_time=entry.gate_entry_date_time,
+            status=entry.status,
+            remarks=entry.remarks,
+            gate_verified_by_name=guard_name,
+        )
 
 
 gate_inward_service = GateInwardService()

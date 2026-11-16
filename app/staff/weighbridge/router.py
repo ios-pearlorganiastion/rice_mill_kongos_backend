@@ -13,7 +13,11 @@ from app.staff.weighbridge.schemas import (
     DiscrepancyReviewRequest,
     GrossWeighmentCreate,
     PendingWeighmentQueueItem,
+    SupervisorMandiUpdate,
+    SupervisorMandiUpdateOut,
     TareWeighmentCreate,
+    WeighbridgeInwardRegisterCreate,
+    WeighbridgeInwardRegisterOut,
     WeighbridgeLookupOut,
     WeighbridgeProfileOut,
     WeighbridgeSlipOut,
@@ -290,6 +294,126 @@ def review_discrepancy(
     except ValueError as e:
         raise _bad_request(e)
     return _record_out(db, record)
+
+
+# ========================================================
+# Revised Inward Workflow: Step 1 (Registration) & Step 3 (Mandi Update)
+# ========================================================
+
+@router.post("/inward/register", response_model=WeighbridgeInwardRegisterOut, status_code=status.HTTP_201_CREATED)
+def register_inward_truck(
+    data: WeighbridgeInwardRegisterCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("weighbridge", "supervisor", "admin", "owner")),
+):
+    """
+    Step 1: Weighbridge Operator registers truck on arrival with gross weight,
+    open material_type, open expected_quantity_unit, and procurement details.
+    Generates gate_token (e.g. GIN-20261116-0001) and initial gross slip.
+    Status set to WEIGHBRIDGE_REGISTERED.
+    """
+    try:
+        return weighment_service.register_inward_truck(db, data, current_user.id)
+    except ValueError as e:
+        raise _bad_request(e)
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+
+
+@router.get("/inward/list")
+def list_inward_trucks(
+    status_filter: str | None = Query(default=None, alias="status"),
+    search: str | None = Query(default=None),
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=100),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles(*OPERATIONAL_ROLES, "weighbridge")),
+):
+    """
+    List trucks registered in inward workflow with current stage status.
+    """
+    entries, total = weighment_service.list_inward_trucks(db, status_filter=status_filter, search=search, skip=skip, limit=limit)
+    items = []
+    for e in entries:
+        weigh_rec = db.query(WeighmentRecord).filter(WeighmentRecord.inward_id == e.id).first()
+        gross_wt = weigh_rec.gross_weight if weigh_rec else None
+        gross_slip = weigh_rec.gross_slip_number if weigh_rec else None
+        items.append({
+            "inward_id": e.id,
+            "gate_token": e.gate_token,
+            "vehicle_number": e.vehicle_number,
+            "driver_name": e.driver_name,
+            "transporter_name": e.transporter_name,
+            "material_type": e.material_type,
+            "expected_quantity_unit": e.expected_quantity_unit,
+            "procurement_channel": e.procurement_channel,
+            "mandi_name": e.mandi_name,
+            "gross_weight_kg": gross_wt,
+            "gross_slip_number": gross_slip,
+            "arrival_date_time": e.arrival_date_time,
+            "gate_entry_date_time": e.gate_entry_date_time,
+            "status": e.status,
+            "challan_number": e.challan_number,
+            "private_procurement_details": e.private_procurement_details,
+            "remarks": e.remarks,
+        })
+    return {"total": total, "items": items}
+
+
+@router.get("/inward/{identifier}")
+def get_inward_truck(
+    identifier: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles(*OPERATIONAL_ROLES, "weighbridge")),
+):
+    """
+    Fetch truck details by gate token, slip number, or vehicle number.
+    """
+    try:
+        e = weighment_service.find_inward_entry(db, identifier)
+        weigh_rec = db.query(WeighmentRecord).filter(WeighmentRecord.inward_id == e.id).first()
+        gross_wt = weigh_rec.gross_weight if weigh_rec else None
+        gross_slip = weigh_rec.gross_slip_number if weigh_rec else None
+        return {
+            "inward_id": e.id,
+            "gate_token": e.gate_token,
+            "vehicle_number": e.vehicle_number,
+            "driver_name": e.driver_name,
+            "transporter_name": e.transporter_name,
+            "material_type": e.material_type,
+            "expected_quantity_unit": e.expected_quantity_unit,
+            "procurement_channel": e.procurement_channel,
+            "mandi_name": e.mandi_name,
+            "gross_weight_kg": gross_wt,
+            "gross_slip_number": gross_slip,
+            "arrival_date_time": e.arrival_date_time,
+            "gate_entry_date_time": e.gate_entry_date_time,
+            "status": e.status,
+            "challan_number": e.challan_number,
+            "private_procurement_details": e.private_procurement_details,
+            "remarks": e.remarks,
+        }
+    except LookupError as err:
+        raise _not_found(err)
+
+
+@router.patch("/inward/{identifier}/mandi", response_model=SupervisorMandiUpdateOut)
+def update_inward_mandi(
+    identifier: str,
+    data: SupervisorMandiUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles(*SUPERVISOR_OPERATOR_ROLES)),
+):
+    """
+    Step 3: Supervisor updates Mandi Name against existing inward token.
+    Updates status to SUPERVISOR_UPDATED.
+    """
+    try:
+        return weighment_service.update_mandi_name(db, identifier, data, current_user.id)
+    except LookupError as e:
+        raise _not_found(e)
+    except ValueError as e:
+        raise _bad_request(e)
 
 
 # ========================================================

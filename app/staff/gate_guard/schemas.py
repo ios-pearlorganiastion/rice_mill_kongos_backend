@@ -417,3 +417,30 @@ class GatePassOut(BaseModel):
         "3. Keep this token number safe for all subsequent check-points.",
     ]
 
+
+# ========================================================
+# Revised Workflow: Step 2 Gate Entry Schemas
+# ========================================================
+
+class GateGuardVehicleEntryCreate(BaseModel):
+    vehicle_number: str = Field(..., min_length=4, max_length=20, examples=["UP32AB1234"])
+    gate_token: str | None = Field(default=None, description="Optional Gate Token if scanning barcode")
+    remarks: str | None = Field(default=None, max_length=500)
+
+
+class GateGuardVehicleVerifyOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    inward_id: int
+    gate_token: str
+    vehicle_number: str
+    driver_name: str
+    transporter_name: str | None = None
+    material_type: str
+    procurement_channel: str
+    gross_weight_kg: Decimal | None = None
+    gate_entry_date_time: datetime | None = None
+    status: str
+    remarks: str | None = None
+    gate_verified_by_name: str | None = None
+
