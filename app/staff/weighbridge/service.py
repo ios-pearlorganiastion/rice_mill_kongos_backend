@@ -82,8 +82,9 @@ class WeighmentService:
 
     def find_inward_entry(self, db: Session, identifier: str) -> GateInwardEntry:
         clean_id = identifier.strip().upper().replace(" ", "")
+        clean_no_hyphen = clean_id.replace("-", "")
 
-        # Try exact gate token match
+        # 1. Try exact gate token match
         entry = (
             db.query(GateInwardEntry)
             .filter(
@@ -95,11 +96,15 @@ class WeighmentService:
         if entry:
             return entry
 
-        # Try active vehicle number match
+        # 2. Try active vehicle number match (not completed/cancelled)
         entry = (
             db.query(GateInwardEntry)
             .filter(
-                GateInwardEntry.vehicle_number == clean_id,
+                or_(
+                    GateInwardEntry.vehicle_number == clean_id,
+                    GateInwardEntry.vehicle_number == clean_no_hyphen,
+                    func.replace(GateInwardEntry.vehicle_number, "-", "") == clean_no_hyphen,
+                ),
                 GateInwardEntry.status.notin_(["COMPLETED", "CANCELLED"]),
                 GateInwardEntry.is_deleted.is_(False),
             )
@@ -109,7 +114,24 @@ class WeighmentService:
         if entry:
             return entry
 
-        # Try primary key ID if integer
+        # 3. Try any vehicle number match (fallback for lookup / history / slip reprint)
+        entry = (
+            db.query(GateInwardEntry)
+            .filter(
+                or_(
+                    GateInwardEntry.vehicle_number == clean_id,
+                    GateInwardEntry.vehicle_number == clean_no_hyphen,
+                    func.replace(GateInwardEntry.vehicle_number, "-", "") == clean_no_hyphen,
+                ),
+                GateInwardEntry.is_deleted.is_(False),
+            )
+            .order_by(GateInwardEntry.id.desc())
+            .first()
+        )
+        if entry:
+            return entry
+
+        # 4. Try primary key ID if integer
         if clean_id.isdigit():
             entry = (
                 db.query(GateInwardEntry)
@@ -126,7 +148,6 @@ class WeighmentService:
 
     def lookup_for_weighment(self, db: Session, identifier: str) -> WeighbridgeLookupOut:
         entry = self.find_inward_entry(db, identifier)
-        expected_kg = self.convert_expected_to_kg(entry.expected_quantity, entry.expected_quantity_unit)
 
         record = (
             db.query(WeighmentRecord)
@@ -139,65 +160,32 @@ class WeighmentService:
 
         existing_gross = None
         existing_gross_slip = None
-        existing_tare = None
-        existing_net_kg = None
-        existing_net_qtl = None
-
-        if not record:
-            if entry.status == "REGISTERED":
-                stage = "READY_FOR_GROSS"
-            elif entry.status == "CANCELLED":
-                stage = "CANCELLED"
-            else:
-                stage = "NOT_READY"
-        else:
+        if record:
             existing_gross = record.gross_weight
             existing_gross_slip = record.gross_slip_number
-            existing_tare = record.tare_weight
-            existing_net_kg = record.net_weight_kg
-            existing_net_qtl = record.net_weight_quintals
-
-            if record.tare_weight is None:
-                stage = "READY_FOR_TARE"
-            else:
-                stage = "ALREADY_COMPLETED"
 
         return WeighbridgeLookupOut(
             inward_id=entry.id,
             gate_token=entry.gate_token,
             procurement_channel=getattr(entry, "procurement_channel", "Government Tender"),
             mandi_name=getattr(entry, "mandi_name", None),
-            tender_number=getattr(entry, "tender_number", None),
-            unit_price=getattr(entry, "unit_price", None),
             vehicle_number=entry.vehicle_number,
             driver_name=entry.driver_name,
             driver_mobile=entry.driver_mobile,
-            transporter_name=entry.transporter_name,
             material_type=entry.material_type,
-            material_type_other=entry.material_type_other,
-            source_type=entry.source_type,
-            source_name=entry.source_name,
-            source_location=entry.source_location,
-            reference_number=entry.reference_number,
-            challan_number=entry.challan_number,
-            expected_quantity=entry.expected_quantity,
-            expected_quantity_unit=entry.expected_quantity_unit,
-            expected_bags=entry.expected_bags,
-            expected_weight_kg=expected_kg,
             inward_status=entry.status,
-            weighment_stage=stage,
             existing_gross_weight=existing_gross,
             existing_gross_slip_number=existing_gross_slip,
-            existing_tare_weight=existing_tare,
-            existing_net_weight_kg=existing_net_kg,
-            existing_net_weight_quintals=existing_net_qtl,
             arrival_date_time=entry.arrival_date_time,
         )
 
     def record_gross_weighment(
         self, db: Session, data: GrossWeighmentCreate, user_id: int
     ) -> WeighmentRecord:
-        entry = self.find_inward_entry(db, data.gate_token)
+        identifier = (data.vehicle_number or data.gate_token or "").strip()
+        if not identifier:
+            raise ValueError("Either 'gate_token' or 'vehicle_number' must be provided.")
+        entry = self.find_inward_entry(db, identifier)
 
         if entry.status != "REGISTERED":
             raise ValueError(
@@ -260,7 +248,10 @@ class WeighmentService:
     def record_tare_weighment(
         self, db: Session, data: TareWeighmentCreate, user_id: int
     ) -> WeighmentRecord:
-        entry = self.find_inward_entry(db, data.gate_token)
+        identifier = (data.vehicle_number or data.gate_token or "").strip()
+        if not identifier:
+            raise ValueError("Either 'gate_token' or 'vehicle_number' must be provided.")
+        entry = self.find_inward_entry(db, identifier)
 
         record = (
             db.query(WeighmentRecord)
@@ -377,7 +368,8 @@ class WeighmentService:
         return record
 
     def get_by_token_or_slip(self, db: Session, identifier: str) -> WeighmentRecord:
-        clean_id = identifier.strip().upper()
+        clean_id = identifier.strip().upper().replace(" ", "")
+        clean_no_hyphen = clean_id.replace("-", "")
         record = (
             db.query(WeighmentRecord)
             .filter(
@@ -385,9 +377,13 @@ class WeighmentService:
                     WeighmentRecord.gate_token == clean_id,
                     WeighmentRecord.gross_slip_number == clean_id,
                     WeighmentRecord.tare_slip_number == clean_id,
+                    WeighmentRecord.vehicle_number == clean_id,
+                    WeighmentRecord.vehicle_number == clean_no_hyphen,
+                    func.replace(WeighmentRecord.vehicle_number, "-", "") == clean_no_hyphen,
                 ),
                 WeighmentRecord.is_deleted.is_(False),
             )
+            .order_by(WeighmentRecord.id.desc())
             .first()
         )
         if record:
@@ -483,35 +479,19 @@ class WeighmentService:
             gate_token=record.gate_token,
             procurement_channel=getattr(entry, "procurement_channel", "Government Tender"),
             mandi_name=getattr(entry, "mandi_name", None),
-            tender_number=getattr(entry, "tender_number", None),
-            unit_price=getattr(entry, "unit_price", None),
             vehicle_number=record.vehicle_number,
             driver_name=entry.driver_name,
             driver_mobile=entry.driver_mobile,
-            transporter_name=entry.transporter_name,
             material_type=entry.material_type,
             source_type=entry.source_type,
-            source_name=entry.source_name,
-            source_location=entry.source_location,
             reference_number=entry.reference_number,
-            challan_number=entry.challan_number,
             gross_weight_kg=record.gross_weight,
             gross_date_time=record.gross_date_time,
-            tare_weight_kg=record.tare_weight,
-            tare_date_time=record.tare_date_time,
-            net_weight_kg=record.net_weight_kg,
-            net_weight_quintals=record.net_weight_quintals,
-            net_weight_mt=record.net_weight_mt,
-            expected_quantity_declared=expected_text,
-            weight_difference_kg=record.weight_difference_kg,
-            has_discrepancy=record.has_discrepancy,
-            discrepancy_reason=record.discrepancy_reason,
+            supervisor_name=gross_op_name,
             gross_operator_name=gross_op_name,
-            tare_operator_name=tare_op_name,
             barcode_data=record.gate_token,
             barcode_image=generate_barcode_base64(record.gate_token),
             next_step=next_step,
-            instructions=instructions,
         )
 
     def list_records(

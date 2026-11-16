@@ -118,6 +118,16 @@ SEEDED_STAFF = [
         "email": "hr@kongosrice.com",
         "profile_model": HRProfile,
     },
+    {
+        "role": "supervisor",
+        "display_name": "Supervisor",
+        "username": "supervisor",
+        "full_name": "Vikram Rathore (Supervisor)",
+        "password": "Super@123",
+        "mobile": "9876543220",
+        "email": "supervisor@kongosrice.com",
+        "profile_model": None,
+    },
 ]
 
 

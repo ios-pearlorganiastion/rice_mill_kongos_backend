@@ -25,15 +25,14 @@ from app.staff.weighbridge.service import weighbridge_service, weighment_service
 router = APIRouter(prefix="/staff/weighbridge", tags=["Staff - Weighbridge"])
 
 OPERATIONAL_ROLES = (
-    "weighbridge",
+    "supervisor",
     "gate_guard",
-    "checker",
     "godown_incharge",
     "accounts",
     "admin",
     "owner",
 )
-WEIGHBRIDGE_OPERATOR_ROLES = ("weighbridge", "admin", "owner")
+SUPERVISOR_OPERATOR_ROLES = ("supervisor", "admin", "owner")
 
 
 def _out(profile: WeighbridgeProfile) -> WeighbridgeProfileOut:
@@ -99,6 +98,7 @@ def _record_out(db: Session, record: WeighmentRecord) -> WeighmentRecordOut:
         gross_slip_number=record.gross_slip_number,
         gross_operator_id=record.gross_operator_id,
         gross_operator_name=gross_op_name,
+        supervisor_name=gross_op_name,
         gross_manual_override=record.gross_manual_override,
         gross_remarks=record.gross_remarks,
         tare_weight=record.tare_weight,
@@ -150,7 +150,7 @@ def lookup_for_weighment(
 def record_gross_weighment(
     data: GrossWeighmentCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(*WEIGHBRIDGE_OPERATOR_ROLES)),
+    current_user: User = Depends(require_roles(*SUPERVISOR_OPERATOR_ROLES)),
 ):
     """
     Record Gross Weight (loaded vehicle on arrival).
@@ -169,7 +169,7 @@ def record_gross_weighment(
 def record_tare_weighment(
     data: TareWeighmentCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(*WEIGHBRIDGE_OPERATOR_ROLES)),
+    current_user: User = Depends(require_roles(*SUPERVISOR_OPERATOR_ROLES)),
 ):
     """
     Record Tare Weight (empty vehicle after unloading).

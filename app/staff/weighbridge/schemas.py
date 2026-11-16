@@ -1,7 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.staff.base_schemas import (
     StaffOtpLoginRequest,
@@ -45,35 +45,19 @@ class WeighbridgeLookupOut(BaseModel):
     gate_token: str
     procurement_channel: str = "Government Tender"
     mandi_name: str | None = None
-    tender_number: str | None = None
-    unit_price: Decimal | None = None
     vehicle_number: str
     driver_name: str | None = None
     driver_mobile: str | None = None
-    transporter_name: str | None = None
     material_type: str = "Paddy"
-    material_type_other: str | None = None
-    source_type: str = "Supplier"
-    source_name: str | None = None
-    source_location: str | None = None
-    reference_number: str | None = None
-    challan_number: str | None = None
-    expected_quantity: Decimal | None = None
-    expected_quantity_unit: str = "Quintals"
-    expected_bags: int | None = None
-    expected_weight_kg: Decimal | None = None
     inward_status: str
-    weighment_stage: str  # READY_FOR_GROSS, READY_FOR_TARE, ALREADY_COMPLETED, NOT_READY
     existing_gross_weight: Decimal | None = None
     existing_gross_slip_number: str | None = None
-    existing_tare_weight: Decimal | None = None
-    existing_net_weight_kg: Decimal | None = None
-    existing_net_weight_quintals: Decimal | None = None
     arrival_date_time: datetime
 
 
 class GrossWeighmentCreate(BaseModel):
-    gate_token: str = Field(..., min_length=4, max_length=32, description="Gate Token e.g. GIN-20261022-0001 or vehicle number")
+    gate_token: str | None = Field(default=None, max_length=32, description="Gate Token e.g. GIN-20261022-0001 (Optional if vehicle_number provided)")
+    vehicle_number: str | None = Field(default=None, max_length=30, description="Vehicle Registration Number e.g. UP32AB1234 (Optional if gate_token provided)")
     gross_weight: Decimal = Field(..., gt=0, description="Gross loaded vehicle weight in KG (e.g. 25000.00)")
     mandi_name: str | None = Field(default=None, max_length=150, description="Mandi yard of origin (PDF Step 3)")
     tender_number: str | None = Field(default=None, max_length=100, description="Tender / Challan receipt number")
@@ -82,13 +66,30 @@ class GrossWeighmentCreate(BaseModel):
     is_manual_override: bool = Field(default=False, description="True if weight reading was entered manually without indicator capture")
     remarks: str | None = Field(default=None, max_length=500)
 
+    @model_validator(mode="after")
+    def validate_identifier(self) -> "GrossWeighmentCreate":
+        token = (self.gate_token or "").strip()
+        vnum = (self.vehicle_number or "").strip()
+        if not token and not vnum:
+            raise ValueError("Either 'gate_token' or 'vehicle_number' must be provided.")
+        return self
+
 
 class TareWeighmentCreate(BaseModel):
-    gate_token: str = Field(..., min_length=4, max_length=32, description="Gate Token e.g. GIN-20261022-0001 or vehicle number")
+    gate_token: str | None = Field(default=None, max_length=32, description="Gate Token e.g. GIN-20261022-0001 (Optional if vehicle_number provided)")
+    vehicle_number: str | None = Field(default=None, max_length=30, description="Vehicle Registration Number e.g. UP32AB1234 (Optional if gate_token provided)")
     tare_weight: Decimal = Field(..., gt=0, description="Tare empty vehicle weight in KG (e.g. 10000.00)")
     slip_number: str | None = Field(default=None, max_length=50, description="Optional weighbridge indicator slip number. Auto-generated if omitted.")
     is_manual_override: bool = Field(default=False, description="True if weight reading was entered manually without indicator capture")
     remarks: str | None = Field(default=None, max_length=500)
+
+    @model_validator(mode="after")
+    def validate_identifier(self) -> "TareWeighmentCreate":
+        token = (self.gate_token or "").strip()
+        vnum = (self.vehicle_number or "").strip()
+        if not token and not vnum:
+            raise ValueError("Either 'gate_token' or 'vehicle_number' must be provided.")
+        return self
 
 
 class DiscrepancyReviewRequest(BaseModel):
@@ -117,6 +118,7 @@ class WeighmentRecordOut(BaseModel):
     gross_slip_number: str
     gross_operator_id: int
     gross_operator_name: str | None = None
+    supervisor_name: str | None = None
     gross_manual_override: bool
     gross_remarks: str | None = None
 
@@ -157,43 +159,25 @@ class WeighbridgeSlipOut(BaseModel):
     gate_token: str
     procurement_channel: str = "Government Tender"
     mandi_name: str | None = None
-    tender_number: str | None = None
-    unit_price: Decimal | None = None
     vehicle_number: str
     driver_name: str | None = None
     driver_mobile: str | None = None
-    transporter_name: str | None = None
     material_type: str = "Paddy"
     source_type: str = "Supplier"
-    source_name: str | None = None
-    source_location: str | None = None
     reference_number: str | None = None
-    challan_number: str | None = None
 
     # Weights
     gross_weight_kg: Decimal
     gross_date_time: datetime
-    tare_weight_kg: Decimal | None = None
-    tare_date_time: datetime | None = None
-    net_weight_kg: Decimal | None = None
-    net_weight_quintals: Decimal | None = None
-    net_weight_mt: Decimal | None = None
-
-    # Discrepancy
-    expected_quantity_declared: str | None = None
-    weight_difference_kg: Decimal | None = None
-    has_discrepancy: bool = False
-    discrepancy_reason: str | None = None
 
     # Operators
+    supervisor_name: str | None = None
     gross_operator_name: str | None = None
-    tare_operator_name: str | None = None
 
     # Media / Next steps
     barcode_data: str
     barcode_image: str | None = None
     next_step: str
-    instructions: list[str]
 
 
 class PendingWeighmentQueueItem(BaseModel):
