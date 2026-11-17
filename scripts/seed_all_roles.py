@@ -15,6 +15,7 @@ from app.staff.godown_incharge.models import GodownInchargeProfile
 from app.staff.hr.models import HRProfile
 from app.staff.packaging.models import PackagingProfile
 from app.staff.sales_dispatch_incharge.models import SalesDispatchInchargeProfile
+from app.staff.supervisor.models import SupervisorProfile
 from app.staff.weighbridge.models import WeighbridgeProfile
 
 SEEDED_STAFF = [
@@ -126,7 +127,7 @@ SEEDED_STAFF = [
         "password": "Super@123",
         "mobile": "9876543220",
         "email": "supervisor@kongosrice.com",
-        "profile_model": None,
+        "profile_model": SupervisorProfile,
     },
 ]
 

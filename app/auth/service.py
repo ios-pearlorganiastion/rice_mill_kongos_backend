@@ -25,6 +25,7 @@ def _get_role_profile_model_map():
     from app.staff.hr.models import HRProfile
     from app.staff.packaging.models import PackagingProfile
     from app.staff.sales_dispatch_incharge.models import SalesDispatchInchargeProfile
+    from app.staff.supervisor.models import SupervisorProfile
     from app.staff.weighbridge.models import WeighbridgeProfile
 
     return {
@@ -35,6 +36,7 @@ def _get_role_profile_model_map():
         "hr": HRProfile,
         "packaging": PackagingProfile,
         "sales_dispatch_incharge": SalesDispatchInchargeProfile,
+        "supervisor": SupervisorProfile,
         "weighbridge": WeighbridgeProfile,
     }
 

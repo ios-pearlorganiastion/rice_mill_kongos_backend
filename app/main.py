@@ -17,6 +17,7 @@ from app.staff.godown_incharge.router import router as godown_incharge_router
 from app.staff.hr.router import router as hr_router
 from app.staff.packaging.router import router as packaging_router
 from app.staff.sales_dispatch_incharge.router import router as sales_dispatch_incharge_router
+from app.staff.supervisor.router import router as supervisor_router
 from app.staff.weighbridge.router import router as weighbridge_router
 from app.staff.inward_workflow_router import router as inward_workflow_router
 from app.topics.router import router as topics_router
@@ -72,6 +73,7 @@ app.include_router(gate_guard_router)
 app.include_router(godown_incharge_router)
 app.include_router(packaging_router)
 app.include_router(sales_dispatch_incharge_router)
+app.include_router(supervisor_router)
 app.include_router(weighbridge_router)
 app.include_router(inward_workflow_router)
 app.include_router(topics_router)

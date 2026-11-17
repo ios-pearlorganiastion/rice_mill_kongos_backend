@@ -7,5 +7,6 @@ from app.staff.hr import models as hr_models  # noqa: F401
 from app.staff.packaging import models as packaging_models  # noqa: F401
 from app.staff.sales_dispatch_incharge import models as sales_dispatch_incharge_models  # noqa: F401
 from app.staff.weighbridge import models as weighbridge_models  # noqa: F401
+from app.staff.supervisor import models as supervisor_models  # noqa: F401
 from app.appointments import models as appointment_models  # noqa: F401
 from app.topics import models as topic_models  # noqa: F401

@@ -421,7 +421,10 @@ def update_inward_mandi(
 # ========================================================
 
 
-# ---------- Create / Register (Owner / Admin) ----------
+STAFF_MANAGERS = ("owner", "admin", "hr")
+
+
+# ---------- Create / Register (Owner / Admin / HR) ----------
 @router.post("/register", response_model=WeighbridgeProfileOut, status_code=status.HTTP_201_CREATED)
 def register(
     name: str = Form(...),
@@ -430,7 +433,7 @@ def register(
     email: str | None = Form(default=None),
     profile_pic: UploadFile | None = File(default=None),
     db: Session = Depends(get_db),
-    owner: User = Depends(require_roles("owner", "admin")),
+    owner: User = Depends(require_roles(*STAFF_MANAGERS)),
 ):
     if profile_pic is not None and not profile_pic.filename:
         profile_pic = None
@@ -465,21 +468,21 @@ def me(
         raise _not_found(e)
 
 
-# ---------- List All (Owner / Admin) ----------
+# ---------- List All (Owner / Admin / HR) ----------
 @router.get("", response_model=list[WeighbridgeProfileOut])
 def list_all(
     db: Session = Depends(get_db),
-    owner: User = Depends(require_roles("owner", "admin")),
+    owner: User = Depends(require_roles(*STAFF_MANAGERS)),
 ):
     return [_out(p) for p in weighbridge_service.list(db)]
 
 
-# ---------- Get one, update, status, delete (Owner / Admin) ----------
+# ---------- Get one, update, status, delete (Owner / Admin / HR) ----------
 @router.get("/{user_id}", response_model=WeighbridgeProfileOut)
 def get_one(
     user_id: int,
     db: Session = Depends(get_db),
-    owner: User = Depends(require_roles("owner", "admin")),
+    owner: User = Depends(require_roles(*STAFF_MANAGERS)),
 ):
     try:
         return _out(weighbridge_service.get(db, user_id))
@@ -496,7 +499,7 @@ def update(
     address: str | None = Form(default=None),
     profile_pic: UploadFile | None = File(default=None),
     db: Session = Depends(get_db),
-    owner: User = Depends(require_roles("owner", "admin")),
+    owner: User = Depends(require_roles(*STAFF_MANAGERS)),
 ):
     if profile_pic is not None and not profile_pic.filename:
         profile_pic = None
@@ -524,7 +527,7 @@ def set_status(
     user_id: int,
     data: WeighbridgeStatusRequest,
     db: Session = Depends(get_db),
-    owner: User = Depends(require_roles("owner", "admin")),
+    owner: User = Depends(require_roles(*STAFF_MANAGERS)),
 ):
     try:
         return _out(weighbridge_service.set_active(db, user_id, data.is_active, owner.id))
@@ -536,7 +539,7 @@ def set_status(
 def remove(
     user_id: int,
     db: Session = Depends(get_db),
-    owner: User = Depends(require_roles("owner", "admin")),
+    owner: User = Depends(require_roles(*STAFF_MANAGERS)),
 ):
     try:
         weighbridge_service.delete(db, user_id, deleted_by=owner.id)
