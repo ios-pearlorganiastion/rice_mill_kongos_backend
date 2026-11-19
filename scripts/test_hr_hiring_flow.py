@@ -166,21 +166,57 @@ def test_hr_hiring():
         print(f"[PASSED] Search by name='Vikram' returned: {search_items[0].full_name} ({search_items[0].role})")
 
         # =========================================================================
-        # TEST 7: Staff Deactivation / Suspension
+        # TEST 7: Universal Single Status Toggle (Deactivate & Reactivate across roles)
         # =========================================================================
-        print("\n--- Testing 7: Staff Deactivation / Suspension ---")
-        from app.staff.supervisor.service import supervisor_service
-        # Deactivate supervisor
-        supervisor_service.set_active(db, sp_out.id, is_active=False, updated_by=hr_user.id)
+        print("\n--- Testing 7: Universal Single Status Toggle (/staff/hr/status/{user_id}) ---")
         
-        # Verify login is blocked
+        # 7.1 Deactivate Supervisor using the universal single API
+        sp_deact = hr_management_service.set_staff_status(db, sp_out.id, is_active=False, updated_by=hr_user.id)
+        assert sp_deact.is_active is False
+        assert sp_deact.role == "supervisor"
+        print(f"[PASSED] Universal API deactivated Supervisor: {sp_deact.name} -> {sp_deact.detail}")
+
+        # Verify supervisor login is blocked
         try:
             auth_service.authenticate_otp(db, mobile="9876543220", otp="123456", expected_role="supervisor")
-            assert False, "Deactivated staff was able to login!"
+            assert False, "Deactivated supervisor was able to login!"
         except ValueError as deact_err:
-            print(f"[PASSED] Deactivated staff login correctly blocked: {deact_err}")
+            print(f"[PASSED] Deactivated supervisor login correctly blocked: {deact_err}")
 
-        print("\n=== ALL HR HIRING & STAFF LIFECYCLE TESTS PASSED! ===")
+        # 7.2 Deactivate Gate Guard using the EXACT SAME universal single API
+        gg_deact = hr_management_service.set_staff_status(db, gg_out.id, is_active=False, updated_by=hr_user.id)
+        assert gg_deact.is_active is False
+        assert gg_deact.role == "gate_guard"
+        print(f"[PASSED] Universal API deactivated Gate Guard: {gg_deact.name} -> {gg_deact.detail}")
+
+        # Verify gate guard login is blocked
+        try:
+            auth_service.authenticate_otp(db, mobile="9876543212", otp="123456", expected_role="gate_guard")
+            assert False, "Deactivated gate guard was able to login!"
+        except ValueError as deact_err:
+            print(f"[PASSED] Deactivated gate guard login correctly blocked: {deact_err}")
+
+        # 7.3 Reactivate Supervisor using the EXACT SAME universal single API
+        sp_react = hr_management_service.set_staff_status(db, sp_out.id, is_active=True, updated_by=hr_user.id)
+        assert sp_react.is_active is True
+        print(f"[PASSED] Universal API reactivated Supervisor: {sp_react.name} -> {sp_react.detail}")
+
+        # Verify supervisor can login again
+        auth_user_sp, _ = auth_service.authenticate_otp(db, mobile="9876543220", otp="123456", expected_role="supervisor")
+        assert auth_user_sp.is_active is True
+        print(f"[PASSED] Reactivated supervisor login passed successfully!")
+
+        # 7.4 Reactivate Gate Guard using the EXACT SAME universal single API
+        gg_react = hr_management_service.set_staff_status(db, gg_out.id, is_active=True, updated_by=hr_user.id)
+        assert gg_react.is_active is True
+        print(f"[PASSED] Universal API reactivated Gate Guard: {gg_react.name} -> {gg_react.detail}")
+
+        # Verify gate guard can login again
+        auth_user_gg, _ = auth_service.authenticate_otp(db, mobile="9876543212", otp="123456", expected_role="gate_guard")
+        assert auth_user_gg.is_active is True
+        print(f"[PASSED] Reactivated gate guard login passed successfully!")
+
+        print("\n=== ALL HR HIRING & UNIVERSAL STAFF STATUS TESTS PASSED! ===")
 
     finally:
         db.close()

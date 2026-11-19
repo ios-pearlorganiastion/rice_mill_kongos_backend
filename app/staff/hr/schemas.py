@@ -66,3 +66,16 @@ class MasterStaffListItem(BaseModel):
     is_active: bool
     created_at: datetime | None = None
 
+
+class UniversalStaffStatusOut(BaseModel):
+    user_id: int
+    name: str
+    username: str
+    role: str
+    role_display: str
+    mobile: str | None = None
+    email: str | None = None
+    is_active: bool
+    detail: str
+
+

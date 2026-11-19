@@ -6,7 +6,12 @@ from app.auth.models import Role, User
 from app.auth.service import _get_role_profile_model_map
 from app.staff.base_service import StaffService, clean_optional, profile_fields
 from app.staff.hr.models import HRProfile
-from app.staff.hr.schemas import MasterStaffListItem, StaffHireCreate, StaffHireOut
+from app.staff.hr.schemas import (
+    MasterStaffListItem,
+    StaffHireCreate,
+    StaffHireOut,
+    UniversalStaffStatusOut,
+)
 
 hr_service = StaffService(
     role_name="hr",
@@ -149,6 +154,57 @@ class HRManagementService:
             )
 
         return items, total
+
+    def set_staff_status(
+        self,
+        db: Session,
+        user_id: int,
+        is_active: bool,
+        updated_by: int,
+    ) -> UniversalStaffStatusOut:
+        user = db.query(User).filter(User.id == user_id, User.is_deleted.is_(False)).first()
+        if not user:
+            raise LookupError(f"Staff member with user_id {user_id} not found")
+
+        role_name = user.role.name if user.role else "staff"
+        role_disp = user.role.display_name if user.role else role_name
+
+        # Update core user status
+        user.is_active = is_active
+        user.updated_by = updated_by
+
+        # Update role profile status if profile model exists
+        profile_model_map = _get_role_profile_model_map()
+        model_cls = profile_model_map.get(role_name)
+        if model_cls:
+            prof = (
+                db.query(model_cls)
+                .filter(model_cls.user_id == user.id, model_cls.is_deleted.is_(False))
+                .first()
+            )
+            if prof:
+                if hasattr(prof, "is_active"):
+                    prof.is_active = is_active
+                if hasattr(prof, "updated_by"):
+                    prof.updated_by = updated_by
+
+        db.commit()
+        db.refresh(user)
+
+        action_word = "reactivated" if is_active else "deactivated"
+        detail_msg = f"Staff member '{user.full_name}' ({role_disp}) has been successfully {action_word}."
+
+        return UniversalStaffStatusOut(
+            user_id=user.id,
+            name=user.full_name,
+            username=user.username,
+            role=role_name,
+            role_display=role_disp,
+            mobile=user.mobile,
+            email=user.email,
+            is_active=user.is_active,
+            detail=detail_msg,
+        )
 
 
 hr_management_service = HRManagementService()

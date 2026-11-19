@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.auth.deps import require_roles
 from app.auth.models import User
 from app.core.database import get_db
+from app.staff.base_schemas import StaffStatusRequest
 from app.staff.base_service import clean_optional, profile_fields
 from app.staff.hr.models import HRProfile
 from app.staff.hr.schemas import (
@@ -12,6 +13,7 @@ from app.staff.hr.schemas import (
     MasterStaffListItem,
     StaffHireCreate,
     StaffHireOut,
+    UniversalStaffStatusOut,
 )
 from app.staff.hr.service import hr_management_service, hr_service
 
@@ -98,6 +100,30 @@ def list_all_employees(
         db, role_filter=role, status_filter=is_active, search=search, skip=skip, limit=limit
     )
     return {"total": total, "items": items}
+
+
+@router.patch("/status/{user_id}", response_model=UniversalStaffStatusOut)
+def toggle_staff_status(
+    user_id: int,
+    data: StaffStatusRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("owner", "admin", "hr")),
+):
+    """
+    Universal Single Status Toggle (Kill-Switch) for HR, Admin, and Owner.
+    Activates or deactivates any staff member across all 8 mill roles by user_id.
+    """
+    try:
+        return hr_management_service.set_staff_status(
+            db=db,
+            user_id=user_id,
+            is_active=data.is_active,
+            updated_by=current_user.id,
+        )
+    except LookupError as e:
+        raise _not_found(e)
+    except ValueError as e:
+        raise _bad_request(e)
 
 
 # ---------- Create (Owner) ----------
