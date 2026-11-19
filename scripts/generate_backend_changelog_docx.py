@@ -460,6 +460,27 @@ def build_changelog_document():
     add_bullet_p(doc, "Submit {\"is_active\": true} to the exact same URL to instantly restore access.", bold_prefix="Reactivation: ")
     add_bullet_p(doc, "Legacy role-specific endpoints (e.g. PATCH /staff/supervisor/{user_id}/status) remain active for backward compatibility.", bold_prefix="Backward Compatibility: ")
 
+    add_header_styled(doc, "GET /staff/hr/{user_id} (Universal Get Staff by ID)", level=3)
+    add_bullet_p(doc, "Bearer Token (Allowed roles: owner, admin, hr).", bold_prefix="Auth Requirement: ")
+    add_bullet_p(doc, "Fetches complete profile details of any employee across all 8 mill roles by user_id.", bold_prefix="Purpose: ")
+    add_body_p(doc, "Response (200 OK):", bold_prefix="")
+    add_code_block(doc, '{\n  "user_id": 11,\n  "name": "Vikram Rathore",\n  "username": "sp_a8f12c9b4d",\n  "role": "supervisor",\n  "role_display": "Supervisor",\n  "mobile": "9876543220",\n  "email": "vikram.supervisor@kongosrice.com",\n  "address": "Mandi Yard Area, Karnal, Haryana",\n  "profile_pic_url": null,\n  "is_active": true,\n  "created_at": "2026-11-18T10:00:00+00:00",\n  "updated_at": "2026-11-19T14:00:00+00:00"\n}')
+
+    add_header_styled(doc, "PATCH /staff/hr/{user_id} (Universal Update Staff)", level=3)
+    add_bullet_p(doc, "Bearer Token (Allowed roles: owner, admin, hr).", bold_prefix="Auth Requirement: ")
+    add_bullet_p(doc, "Universal endpoint to edit personal details, mobile, address, email, or password for any staff member.", bold_prefix="Purpose: ")
+    add_body_p(doc, "Request Body (JSON):", bold_prefix="")
+    add_code_block(doc, '{\n  "name": "Vikram Singh Rathore",\n  "mobile": "9876543299",\n  "address": "Sector 12, Karnal, Haryana",\n  "email": "vikram.rathore@kongosrice.com",\n  "password": "NewSecretPassword@123"\n}')
+    add_body_p(doc, "Response (200 OK):", bold_prefix="")
+    add_code_block(doc, '{\n  "user_id": 11,\n  "name": "Vikram Singh Rathore",\n  "username": "sp_a8f12c9b4d",\n  "role": "supervisor",\n  "role_display": "Supervisor",\n  "mobile": "9876543299",\n  "email": "vikram.rathore@kongosrice.com",\n  "address": "Sector 12, Karnal, Haryana",\n  "profile_pic_url": null,\n  "is_active": true,\n  "created_at": "2026-11-18T10:00:00+00:00",\n  "updated_at": "2026-11-19T14:15:00+00:00"\n}')
+
+    add_header_styled(doc, "DELETE /staff/hr/{user_id} (Universal Delete Staff)", level=3)
+    add_bullet_p(doc, "Bearer Token (Allowed roles: owner, admin, hr).", bold_prefix="Auth Requirement: ")
+    add_bullet_p(doc, "Soft-deletes employee account across any department, immediately revokes access, and frees up their mobile number and email.", bold_prefix="Purpose: ")
+    add_bullet_p(doc, "HR cannot delete Owner or Admin accounts. Users cannot delete their own accounts.", bold_prefix="Safety Guards: ")
+    add_body_p(doc, "Response (200 OK):", bold_prefix="")
+    add_code_block(doc, '{\n  "detail": "Staff member \'Bahadur Singh\' (Gate Guard) deleted successfully"\n}')
+
     # 4.3 Inward Workflow
     add_header_styled(doc, "4.3 Revised Truck Inward Lifecycle Endpoints", level=2)
 

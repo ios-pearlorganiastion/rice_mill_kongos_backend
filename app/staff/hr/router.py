@@ -13,6 +13,8 @@ from app.staff.hr.schemas import (
     MasterStaffListItem,
     StaffHireCreate,
     StaffHireOut,
+    StaffUpdateJson,
+    UniversalStaffDetailOut,
     UniversalStaffStatusOut,
 )
 from app.staff.hr.service import hr_management_service, hr_service
@@ -175,71 +177,133 @@ def list_all(
     return [_out(p) for p in hr_service.list(db)]
 
 
-# ---------- Get one, update, status, delete (Owner) ----------
-@router.get("/{user_id}", response_model=HRProfileOut)
+# ---------- Universal Get one, update, status, delete (Owner / Admin / HR) ----------
+@router.get("/{user_id}", response_model=UniversalStaffDetailOut)
 def get_one(
     user_id: int,
     db: Session = Depends(get_db),
-    owner: User = Depends(require_roles("owner")),
+    current_user: User = Depends(require_roles("owner", "admin", "hr")),
 ):
+    """
+    Universal Get Staff by ID.
+    Fetches full profile details for any employee across all 8 mill roles.
+    """
     try:
-        return _out(hr_service.get(db, user_id))
+        return hr_management_service.get_staff(db, user_id)
     except LookupError as e:
         raise _not_found(e)
 
 
-@router.patch("/{user_id}", response_model=HRProfileOut)
-def update(
+@router.patch("/{user_id}", response_model=UniversalStaffDetailOut)
+def update_staff_json(
     user_id: int,
-    name: str | None = Form(default=None),
-    email: str | None = Form(default=None),
-    mobile: str | None = Form(default=None),
-    address: str | None = Form(default=None),
-    profile_pic: UploadFile | None = File(default=None),
+    data: StaffUpdateJson,
     db: Session = Depends(get_db),
-    owner: User = Depends(require_roles("owner")),
+    current_user: User = Depends(require_roles("owner", "admin", "hr")),
 ):
-    if profile_pic is not None and not profile_pic.filename:
-        profile_pic = None
+    """
+    Universal Update Staff (JSON payload).
+    Updates name, mobile, email, address, or password for any staff member across all roles.
+    """
     try:
-        profile = hr_service.update(
+        return hr_management_service.update_staff(
             db,
             user_id,
-            name=clean_optional(name),
-            email=clean_optional(email),
-            mobile=clean_optional(mobile),
-            address=clean_optional(address),
-            profile_pic=profile_pic,
-            updated_by=owner.id,
+            current_user,
+            name=data.name,
+            email=data.email,
+            mobile=data.mobile,
+            address=data.address,
+            password=data.password,
+            profile_pic=None,
         )
     except LookupError as e:
         raise _not_found(e)
     except ValueError as e:
         raise _bad_request(e)
-    return _out(profile)
 
 
-@router.patch("/{user_id}/status", response_model=HRProfileOut)
-def set_status(
+@router.put("/{user_id}", response_model=UniversalStaffDetailOut)
+def update_staff_put(
     user_id: int,
-    data: HRStatusRequest,
+    data: StaffUpdateJson,
     db: Session = Depends(get_db),
-    owner: User = Depends(require_roles("owner")),
+    current_user: User = Depends(require_roles("owner", "admin", "hr")),
 ):
+    return update_staff_json(user_id=user_id, data=data, db=db, current_user=current_user)
+
+
+@router.patch("/{user_id}/form", response_model=UniversalStaffDetailOut)
+def update_staff_form(
+    user_id: int,
+    name: str | None = Form(default=None),
+    email: str | None = Form(default=None),
+    mobile: str | None = Form(default=None),
+    address: str | None = Form(default=None),
+    password: str | None = Form(default=None),
+    profile_pic: UploadFile | None = File(default=None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("owner", "admin", "hr")),
+):
+    """
+    Universal Update Staff (Multipart Form with optional profile photo).
+    """
+    if profile_pic is not None and not profile_pic.filename:
+        profile_pic = None
     try:
-        return _out(hr_service.set_active(db, user_id, data.is_active, owner.id))
+        return hr_management_service.update_staff(
+            db,
+            user_id,
+            current_user,
+            name=name,
+            email=email,
+            mobile=mobile,
+            address=address,
+            password=password,
+            profile_pic=profile_pic,
+        )
     except LookupError as e:
         raise _not_found(e)
+    except ValueError as e:
+        raise _bad_request(e)
+
+
+@router.patch("/{user_id}/status", response_model=UniversalStaffStatusOut)
+def set_status_alias(
+    user_id: int,
+    data: StaffStatusRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("owner", "admin", "hr")),
+):
+    """
+    Universal Single Status Toggle (Alias for /status/{user_id}).
+    """
+    try:
+        return hr_management_service.set_staff_status(
+            db=db,
+            user_id=user_id,
+            is_active=data.is_active,
+            updated_by=current_user.id,
+        )
+    except LookupError as e:
+        raise _not_found(e)
+    except ValueError as e:
+        raise _bad_request(e)
 
 
 @router.delete("/{user_id}")
 def remove(
     user_id: int,
     db: Session = Depends(get_db),
-    owner: User = Depends(require_roles("owner")),
+    current_user: User = Depends(require_roles("owner", "admin", "hr")),
 ):
+    """
+    Universal Delete Staff for HR, Admin, and Owner.
+    Soft-deletes employee across any mill role and revokes access.
+    """
     try:
-        hr_service.delete(db, user_id, deleted_by=owner.id)
+        return hr_management_service.delete_staff(db, user_id, current_user)
     except LookupError as e:
         raise _not_found(e)
-    return {"detail": "HR deleted successfully"}
+    except ValueError as e:
+        raise _bad_request(e)

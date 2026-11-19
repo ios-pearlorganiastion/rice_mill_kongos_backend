@@ -277,7 +277,7 @@ flowchart TD
 ---
 
 #### `PATCH /staff/hr/status/{user_id}` (Universal Single Kill-Switch & Reactivation)
-* **Purpose**: Single centralized endpoint to activate or deactivate (suspend) **ANY** staff member across all 8 departments (Supervisor, Weighbridge, Gate Guard, Checker, Godown, Accounts, Packaging, Sales Dispatch) using only their `user_id`.
+* **Purpose**: Single centralized endpoint to activate or deactivate (suspend) **ANY** staff member across all 8 departments (Supervisor, Weighbridge, Gate Guard, Checker, Godown, Accounts, Packaging, Sales Dispatch) using only their `user_id`. Also aliased at `PATCH /staff/hr/{user_id}/status`.
 * **Auth**: Bearer Token (`owner`, `admin`, `hr`).
 * **Request Payload**:
 ```json
@@ -301,6 +301,76 @@ flowchart TD
 ```
 * **Reactivation**: Submit `{"is_active": true}` to the exact same URL to instantly restore login access.
 * **Backward Compatibility**: Legacy department-specific routes (e.g. `PATCH /staff/supervisor/{user_id}/status`) remain functional.
+
+---
+
+#### `GET /staff/hr/{user_id}` (Universal Get Staff by ID)
+* **Purpose**: Fetches the complete profile details of any employee across all 8 mill roles by `user_id`.
+* **Auth**: Bearer Token (`owner`, `admin`, `hr`).
+* **Response (`200 OK`)**:
+```json
+{
+  "user_id": 11,
+  "name": "Vikram Rathore",
+  "username": "sp_a8f12c9b4d",
+  "role": "supervisor",
+  "role_display": "Supervisor",
+  "mobile": "9876543220",
+  "email": "vikram.supervisor@kongosrice.com",
+  "address": "Mandi Yard Area, Karnal, Haryana",
+  "profile_pic_url": null,
+  "is_active": true,
+  "created_at": "2026-11-18T10:00:00+00:00",
+  "updated_at": "2026-11-19T14:00:00+00:00"
+}
+```
+
+---
+
+#### `PATCH /staff/hr/{user_id}` (Universal Update Staff — JSON) / `PATCH /staff/hr/{user_id}/form` (Multipart)
+* **Purpose**: Universal endpoint to edit staff personal details, mobile, address, email, or reset password across any department.
+* **Auth**: Bearer Token (`owner`, `admin`, `hr`).
+* **Request Payload (`application/json`)**:
+```json
+{
+  "name": "Vikram Singh Rathore",
+  "mobile": "9876543299",
+  "address": "Sector 12, Karnal, Haryana",
+  "email": "vikram.rathore@kongosrice.com",
+  "password": "NewSecretPassword@123"
+}
+```
+* **Response (`200 OK`)**:
+```json
+{
+  "user_id": 11,
+  "name": "Vikram Singh Rathore",
+  "username": "sp_a8f12c9b4d",
+  "role": "supervisor",
+  "role_display": "Supervisor",
+  "mobile": "9876543299",
+  "email": "vikram.rathore@kongosrice.com",
+  "address": "Sector 12, Karnal, Haryana",
+  "profile_pic_url": null,
+  "is_active": true,
+  "created_at": "2026-11-18T10:00:00+00:00",
+  "updated_at": "2026-11-19T14:15:00+00:00"
+}
+```
+
+---
+
+#### `DELETE /staff/hr/{user_id}` (Universal Delete Staff)
+* **Purpose**: Soft-deletes employee account across any department, immediately revokes access, and frees up their mobile number and email.
+* **Auth**: Bearer Token (`owner`, `admin`, `hr`).
+* **Protection Rules**: HR cannot delete Owner or Admin accounts. Users cannot delete their own accounts.
+* **Response (`200 OK`)**:
+```json
+{
+  "detail": "Staff member 'Bahadur Singh' (Gate Guard) deleted successfully"
+}
+```
+
 
 
 ---

@@ -79,3 +79,27 @@ class UniversalStaffStatusOut(BaseModel):
     detail: str
 
 
+class StaffUpdateJson(BaseModel):
+    name: str | None = Field(default=None, min_length=2, max_length=100)
+    email: str | None = Field(default=None, max_length=100)
+    mobile: str | None = Field(default=None, min_length=10, max_length=15)
+    address: str | None = Field(default=None, min_length=2, max_length=255)
+    password: str | None = Field(default=None, min_length=6, max_length=72)
+
+
+class UniversalStaffDetailOut(BaseModel):
+    user_id: int
+    name: str
+    username: str
+    role: str
+    role_display: str
+    mobile: str
+    email: str | None = None
+    address: str | None = None
+    profile_pic_url: str | None = None
+    is_active: bool
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+
+
+

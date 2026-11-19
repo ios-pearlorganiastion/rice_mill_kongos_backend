@@ -10,6 +10,7 @@ from app.staff.hr.schemas import (
     MasterStaffListItem,
     StaffHireCreate,
     StaffHireOut,
+    UniversalStaffDetailOut,
     UniversalStaffStatusOut,
 )
 
@@ -205,6 +206,90 @@ class HRManagementService:
             is_active=user.is_active,
             detail=detail_msg,
         )
+
+    def _format_staff_detail(self, profile) -> UniversalStaffDetailOut:
+        user = profile.user
+        role_name = user.role.name if user.role else "staff"
+        role_disp = user.role.display_name if user.role else role_name
+        pic_url = f"/media/{profile.profile_pic}" if getattr(profile, "profile_pic", None) else None
+        return UniversalStaffDetailOut(
+            user_id=user.id,
+            name=user.full_name,
+            username=user.username,
+            role=role_name,
+            role_display=role_disp,
+            mobile=profile.mobile,
+            email=user.email,
+            address=getattr(profile, "address", None),
+            profile_pic_url=pic_url,
+            is_active=user.is_active,
+            created_at=user.created_at,
+            updated_at=user.updated_at,
+        )
+
+    def get_staff(self, db: Session, user_id: int) -> UniversalStaffDetailOut:
+        user = db.query(User).filter(User.id == user_id, User.is_deleted.is_(False)).first()
+        if not user:
+            raise LookupError(f"Staff member with user_id {user_id} not found")
+
+        role_name = user.role.name if user.role else "staff"
+        target_service = get_service_for_role(role_name)
+        profile = target_service.get(db, user_id)
+        return self._format_staff_detail(profile)
+
+    def update_staff(
+        self,
+        db: Session,
+        user_id: int,
+        current_user: User,
+        *,
+        name: str | None = None,
+        email: str | None = None,
+        mobile: str | None = None,
+        address: str | None = None,
+        password: str | None = None,
+        profile_pic: UploadFile | None = None,
+    ) -> UniversalStaffDetailOut:
+        user = db.query(User).filter(User.id == user_id, User.is_deleted.is_(False)).first()
+        if not user:
+            raise LookupError(f"Staff member with user_id {user_id} not found")
+
+        role_name = user.role.name if user.role else "staff"
+        if role_name in ("owner", "admin") and current_user.role.name not in ("owner", "admin"):
+            raise ValueError("HR cannot modify Owner or Admin accounts")
+
+        target_service = get_service_for_role(role_name)
+        profile = target_service.update(
+            db,
+            user_id,
+            name=clean_optional(name),
+            email=clean_optional(email),
+            mobile=clean_optional(mobile),
+            address=clean_optional(address),
+            password=clean_optional(password),
+            profile_pic=profile_pic,
+            updated_by=current_user.id,
+        )
+        return self._format_staff_detail(profile)
+
+    def delete_staff(self, db: Session, user_id: int, current_user: User) -> dict:
+        user = db.query(User).filter(User.id == user_id, User.is_deleted.is_(False)).first()
+        if not user:
+            raise LookupError(f"Staff member with user_id {user_id} not found")
+
+        role_name = user.role.name if user.role else "staff"
+        if role_name in ("owner", "admin"):
+            raise ValueError("Owner and Admin accounts cannot be deleted by HR")
+
+        if user.id == current_user.id:
+            raise ValueError("You cannot delete your own account")
+
+        user_name = user.full_name
+        role_disp = user.role.display_name if user.role else role_name
+
+        target_service = get_service_for_role(role_name)
+        target_service.delete(db, user_id, deleted_by=current_user.id)
+        return {"detail": f"Staff member '{user_name}' ({role_disp}) deleted successfully"}
 
 
 hr_management_service = HRManagementService()
