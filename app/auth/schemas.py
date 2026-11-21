@@ -2,9 +2,24 @@ from pydantic import BaseModel
 
 
 class LoginRequest(BaseModel):
-    username: str
+    email: str | None = None
+    username: str | None = None
     password: str
     role: str | None = None
+
+
+class EmailLoginRequest(BaseModel):
+    email: str
+    password: str
+    role: str | None = None
+
+
+class EmailLoginResponse(BaseModel):
+    detail: str
+    email: str
+    role: str
+    role_display: str
+    otp: str | None = None
 
 
 class SendOtpRequest(BaseModel):
@@ -21,9 +36,11 @@ class SendOtpResponse(BaseModel):
 
 
 class VerifyOtpRequest(BaseModel):
-    mobile: str
+    email: str | None = None
+    mobile: str | None = None
     otp: str
     role: str | None = None
+
 
 
 class OtpLoginRequest(VerifyOtpRequest):

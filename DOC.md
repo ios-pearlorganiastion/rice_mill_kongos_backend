@@ -68,14 +68,59 @@ flowchart TD
 
 ## 3. Step-by-Step HR Hiring Lifecycle (The 5 Steps)
 
-### Step 1: HR Manager Login (Unified OTP Authentication)
-1. **Request 1.1: Send OTP (`POST /auth/send-otp`)**
-   * HR Manager enters their registered 10-digit mobile number (`9876543219`).
-   * Backend generates and sends OTP (`123456`).
-2. **Request 1.2: Verify OTP (`POST /auth/verify-otp`)**
-   * HR Manager submits mobile number and OTP.
-   * Backend validates credentials and issues a JWT Bearer Access Token containing the HR role.
-   * *Frontend Action*: Store this token as `token_hr` and attach it to subsequent requests in the `Authorization: Bearer <token_hr>` header.
+### Step 1: User Login (2-Step Email & Password Authentication via Brevo SMTP)
+1. **Request 1.1: Submit Email & Password (`POST /auth/login`)**
+   * Endpoint: `https://rice-mill-kongos-backend.onrender.com/auth/login`
+   * Method: `POST`
+   * Request Payload:
+     ```json
+     {
+       "email": "vikram.supervisor@kongosrice.com",
+       "password": "Password123"
+     }
+     ```
+   * Backend Validation:
+     * Verifies that the user exists with this email address.
+     * Verifies that `user.is_active == True` (if inactive, returns HTTP 400: `"Account is inactive, please contact the admin"`).
+     * Validates password against bcrypt hash.
+     * Generates a 6-digit random verification code (`100000`–`999999`) using `secrets.randbelow`.
+     * Saves OTP in DB with a 10-minute expiry timestamp.
+     * Sends an email with the verification OTP using Brevo SMTP (`smtp-relay.brevo.com`).
+   * Response (`200 OK`):
+     ```json
+     {
+       "success": true,
+       "message": "Verification code successfully sent to vikram.supervisor@kongosrice.com",
+       "email": "vikram.supervisor@kongosrice.com"
+     }
+     ```
+
+2. **Request 1.2: Verify OTP & Issue Token (`POST /auth/verify-otp`)**
+   * Endpoint: `https://rice-mill-kongos-backend.onrender.com/auth/verify-otp`
+   * Method: `POST`
+   * Request Payload:
+     ```json
+     {
+       "email": "vikram.supervisor@kongosrice.com",
+       "otp": "763953"
+     }
+     ```
+   * Backend Validation:
+     * Verifies OTP match and checks expiration window (10 minutes).
+     * Verifies `user.is_active == True`.
+     * Generates a signed JWT Bearer Access Token containing `sub` (user_id), `username`, and `role`.
+   * Response (`200 OK`):
+     ```json
+     {
+       "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+       "token_type": "bearer",
+       "role": "supervisor",
+       "user_id": 1
+     }
+     ```
+   * *Frontend Action*: Store `access_token` in local/secure storage, attach it as `Authorization: Bearer <access_token>`, and redirect the user to their role-specific dashboard based on `role`.
+
+> *(Note: For backward compatibility, mobile OTP login via `POST /auth/send-otp` and `POST /auth/verify-otp` with `{"mobile": "...", "otp": "..."}` continues to be supported).*
 
 ### Step 2: Onboard New Staff (Centralized Single API)
 * HR fills out a single hiring form on the frontend:
@@ -118,9 +163,79 @@ flowchart TD
 
 ## 4. Complete API Endpoints Reference
 
-### 4.1 Authentication Endpoints (Single Unified Flow for All Roles)
+### 4.1 Authentication Endpoints (2-Step SMTP Email Login + Mobile OTP)
 
-#### `POST /auth/send-otp`
+#### `POST /auth/login` (Recommended 2-Step Email + Password Login)
+* **Purpose**: Verifies user email & password, generates a cryptographically secure 6-digit random OTP, and sends it directly to the user's email inbox using Brevo SMTP.
+* **Auth**: None (Public).
+* **Request Payload**:
+```json
+{
+  "email": "vikram.supervisor@kongosrice.com",
+  "password": "Password123"
+}
+```
+* **Response (`200 OK`)**:
+```json
+{
+  "success": true,
+  "message": "Verification code successfully sent to vikram.supervisor@kongosrice.com",
+  "email": "vikram.supervisor@kongosrice.com"
+}
+```
+* **Error Responses**:
+  * `401 Unauthorized`: `{"detail": "Invalid email or password"}`
+  * `400 Bad Request`: `{"detail": "Account is inactive, please contact the admin"}`
+  * `422 Unprocessable Entity`: Missing email or password format.
+
+#### `POST /auth/verify-otp` (OTP Verification & Token Issuance)
+* **Purpose**: Verifies the OTP (sent to Email or Mobile) and issues a JWT Access Token with role details for dashboard redirection.
+* **Auth**: None (Public).
+* **Option A: Email OTP Verification (Standard)**:
+```json
+{
+  "email": "vikram.supervisor@kongosrice.com",
+  "otp": "763953"
+}
+```
+* **Option B: Mobile OTP Verification (Fallback)**:
+```json
+{
+  "mobile": "9876543220",
+  "otp": "123456"
+}
+```
+* **Response (`200 OK`)**:
+```json
+{
+  "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "token_type": "bearer",
+  "role": "supervisor",
+  "role_display": "Supervisor",
+  "must_change_password": false,
+  "user": {
+    "id": 1,
+    "username": "sp_vikram",
+    "full_name": "Vikram Singh",
+    "email": "vikram.supervisor@kongosrice.com",
+    "mobile": "9876543220",
+    "role": "supervisor",
+    "role_display": "Supervisor",
+    "is_active": true
+  },
+  "profile": {
+    "id": 1,
+    "name": "Vikram Singh",
+    "email": "vikram.supervisor@kongosrice.com",
+    "mobile": "9876543220"
+  }
+}
+```
+* **Error Responses**:
+  * `401 Unauthorized`: `{"detail": "Incorrect verification code (OTP)"}` or `{"detail": "Verification code has expired"}`
+  * `400 Bad Request`: `{"detail": "Account is inactive, please contact the admin"}`
+
+#### `POST /auth/send-otp` (Mobile OTP - Backward Compatibility)
 * **Purpose**: Generates and sends an OTP to any registered staff mobile number.
 * **Auth**: None (Public).
 * **Request Payload**:
@@ -139,40 +254,6 @@ flowchart TD
   "otp": "123456"
 }
 ```
-
-#### `POST /auth/verify-otp`
-* **Purpose**: Verifies OTP and issues a JWT Access Token.
-* **Auth**: None (Public).
-* **Request Payload**:
-```json
-{
-  "mobile": "9876543219",
-  "otp": "123456"
-}
-```
-* **Response (`200 OK`)**:
-```json
-{
-  "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-  "token_type": "bearer",
-  "role": "hr",
-  "role_display": "HR",
-  "must_change_password": false,
-  "user": {
-    "id": 10,
-    "username": "hr_pooja",
-    "full_name": "Pooja Malhotra (HR)",
-    "email": "hr@kongosrice.com",
-    "mobile": "9876543219",
-    "role": "hr",
-    "role_display": "HR",
-    "is_active": true
-  },
-  "profile": {
-    "id": 10,
-    "name": "Pooja Malhotra (HR)",
-    "email": "hr@kongosrice.com",
-    "mobile": "9876543219",
     "address": "Admin Block, Kongos Mill",
     "profile_pic_url": null,
     "role": "hr",

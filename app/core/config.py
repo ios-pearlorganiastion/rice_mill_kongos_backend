@@ -37,5 +37,14 @@ class Settings:
         if origin.strip()
     ]
 
+    # SMTP Mailer Settings
+    SMTP_HOST: str = os.getenv("SMTP_HOST", "smtp-relay.brevo.com").strip().strip("'").strip('"')
+    SMTP_PORT: int = int(os.getenv("SMTP_PORT", "587"))
+    SMTP_USER: str = os.getenv("SMTP_USER", "").strip().strip("'").strip('"')
+    SMTP_PASSWORD: str = os.getenv("SMTP_PASSWORD", "").strip().strip("'").strip('"')
+    SMTP_FROM_EMAIL: str = os.getenv("SMTP_FROM_EMAIL", "no-reply@kognosinfosystem.com").strip().strip("'").strip('"')
+    SMTP_FROM_NAME: str = os.getenv("SMTP_FROM_NAME", "Kognos Mill").strip().strip("'").strip('"')
+    SMTP_USE_TLS: bool = os.getenv("SMTP_USE_TLS", "true").strip().lower() in ("true", "1", "yes")
+
 
 settings = Settings()
