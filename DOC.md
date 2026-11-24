@@ -561,3 +561,152 @@ flowchart TD
    * Weighbridge Operator: Mobile `9876543213`, Default OTP `123456`.
    * Gate Guard: Mobile `9876543212`, Default OTP `123456`.
    * Supervisor: Mobile `9876543220`, Default OTP `123456`.
+
+---
+
+## 7. Smart Attendance & Workforce Management Module
+
+### 7.1 Overview & 3 Attendance Channels
+The Attendance module offers three distinct punch channels into a unified attendance engine:
+1. **Mode 1: Physical QR Code Scan (`QR_SCAN`)**: Employee scans registered QR installed at approved mill points (Main Gate, Weighbridge Booth, Godown, Packaging).
+2. **Mode 2: Self One-Tap Button (`SELF_BUTTON`)**: Any employee of any role taps a direct "Punch In" / "Punch Out" button in the app. No camera or QR required.
+3. **Mode 3: HR Manual Entry (`HR_MANUAL`)**: HR marks or adjusts attendance for any staff member across all roles with a mandatory reason and immutable audit log.
+
+### 7.2 Employee Endpoints (All Roles)
+
+#### `POST /attendance/punch-in`
+* **Auth**: Bearer Token (Any staff role).
+* **Option A: Self One-Tap Button Punch In (Default)**:
+  ```json
+  {
+    "method": "SELF_BUTTON"
+  }
+  ```
+* **Option B: QR Code Scan Punch In**:
+  ```json
+  {
+    "method": "QR_SCAN",
+    "qr_token": "qr_token_gate_main_001"
+  }
+  ```
+* **Response (`200 OK`)**:
+  ```json
+  {
+    "id": 101,
+    "user_id": 14,
+    "user_name": "Vikram Singh",
+    "user_role": "supervisor",
+    "shift_name": "Day Shift A",
+    "attendance_date": "2026-11-24",
+    "punch_in_time": "2026-11-24T08:05:00Z",
+    "punch_out_time": null,
+    "punch_in_method": "SELF_BUTTON",
+    "status": "ON_DUTY",
+    "late_minutes": 0
+  }
+  ```
+
+#### `POST /attendance/punch-out`
+* **Auth**: Bearer Token (Any staff role).
+* **Request**:
+  ```json
+  {
+    "method": "SELF_BUTTON"
+  }
+  ```
+* **Response (`200 OK`)**:
+  Calculates gross/net duration, applies break deductions, and sets status to `"PRESENT"` or `"HALF_DAY"`.
+
+#### `GET /attendance/my-status`
+* **Auth**: Bearer Token.
+* **Response (`200 OK`)**:
+  ```json
+  {
+    "status": "ON_DUTY",
+    "shift_name": "Day Shift A",
+    "shift_timings": "08:00 - 20:00",
+    "on_duty_since": "2026-11-24T08:05:00Z",
+    "elapsed_minutes": 185,
+    "attendance_record": { ... }
+  }
+  ```
+
+#### `GET /attendance/my-history`
+* **Auth**: Bearer Token.
+* **Query Params**: `?skip=0&limit=30`
+* **Response (`200 OK`)**: List of past attendance records for the logged-in user.
+
+---
+
+### 7.3 HR & Admin Management Endpoints (`owner`, `admin`, `hr`)
+
+#### `GET /attendance/hr/dashboard`
+* **Auth**: Bearer Token (`owner`, `admin`, `hr`).
+* **Response (`200 OK`)**: Real-time workforce summary cards:
+  ```json
+  {
+    "date": "2026-11-24",
+    "total_active_staff": 42,
+    "on_duty_count": 31,
+    "not_checked_in_count": 5,
+    "late_arrivals_count": 3,
+    "off_duty_completed_count": 6,
+    "qr_scan_punches_count": 22,
+    "self_button_punches_count": 7,
+    "hr_manual_punches_count": 2
+  }
+  ```
+
+#### `POST /attendance/hr/manual-entry`
+* **Auth**: Bearer Token (`owner`, `admin`, `hr`).
+* **Request Payload**:
+  ```json
+  {
+    "target_user_id": 13,
+    "attendance_date": "2026-11-24",
+    "action": "FULL_DAY_RECORD",
+    "punch_in_time": "08:00",
+    "punch_out_time": "18:00",
+    "status": "PRESENT",
+    "reason": "Employee phone discharged; physical presence verified by HR"
+  }
+  ```
+* **Response (`200 OK`)**: Record created/updated with `punch_in_method = "HR_MANUAL"`, stamped with HR User ID, and logged in `attendance_audit_logs`.
+
+#### `PATCH /attendance/hr/records/{record_id}/correct`
+* **Auth**: Bearer Token (`owner`, `admin`, `hr`).
+* **Request Payload**:
+  ```json
+  {
+    "status": "HALF_DAY",
+    "reason": "Left early at 1 PM due to medical emergency approved by HR"
+  }
+  ```
+
+#### `POST /attendance/hr/statements/generate`
+* **Auth**: Bearer Token (`owner`, `admin`, `hr`).
+* **Request Payload**:
+  ```json
+  {
+    "month": 11,
+    "year": 2026,
+    "title": "November 2026 Consolidated Statement"
+  }
+  ```
+
+#### `POST /attendance/hr/statements/{statement_id}/submit`
+* **Auth**: Bearer Token (`owner`, `admin`, `hr`).
+* **Response (`200 OK`)**: Submits finalized statement to Accounts department with status `"SUBMITTED_TO_ACCOUNTS"`.
+
+---
+
+### 7.4 Accounts Department Endpoints (`owner`, `admin`, `hr`, `accounts`)
+
+#### `GET /attendance/accounts/statements`
+* **Auth**: Bearer Token (`owner`, `admin`, `hr`, `accounts`).
+* **Response (`200 OK`)**: Lists all submitted/finalized monthly statements ready for payroll.
+
+#### `GET /attendance/accounts/statements/{statement_id}`
+* **Auth**: Bearer Token (`owner`, `admin`, `hr`, `accounts`).
+* **Response (`200 OK`)**: Returns complete employee line items with `present_days`, `half_days`, `absent_days`, `overtime_hours`, `total_working_hours`, and `payable_days`.
+

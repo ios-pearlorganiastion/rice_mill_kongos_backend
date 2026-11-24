@@ -21,6 +21,7 @@ from app.staff.supervisor.router import router as supervisor_router
 from app.staff.weighbridge.router import router as weighbridge_router
 from app.staff.inward_workflow_router import router as inward_workflow_router
 from app.topics.router import router as topics_router
+from app.attendance.router import router as attendance_router
 
 # Ensure tables are created and updated
 def init_db():
@@ -77,6 +78,7 @@ app.include_router(supervisor_router)
 app.include_router(weighbridge_router)
 app.include_router(inward_workflow_router)
 app.include_router(topics_router)
+app.include_router(attendance_router)
 app.mount("/media", StaticFiles(directory=UPLOAD_ROOT), name="media")
 
 
