@@ -11,3 +11,4 @@ from app.staff.supervisor import models as supervisor_models  # noqa: F401
 from app.appointments import models as appointment_models  # noqa: F401
 from app.topics import models as topic_models  # noqa: F401
 from app.attendance import models as attendance_models  # noqa: F401
+from app.staff.inward import models as inward_models  # noqa: F401

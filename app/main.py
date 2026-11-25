@@ -20,6 +20,7 @@ from app.staff.sales_dispatch_incharge.router import router as sales_dispatch_in
 from app.staff.supervisor.router import router as supervisor_router
 from app.staff.weighbridge.router import router as weighbridge_router
 from app.staff.inward_workflow_router import router as inward_workflow_router
+from app.staff.inward.router import router as inward_settlement_router
 from app.topics.router import router as topics_router
 from app.attendance.router import router as attendance_router
 
@@ -79,6 +80,7 @@ app.include_router(weighbridge_router)
 app.include_router(inward_workflow_router)
 app.include_router(topics_router)
 app.include_router(attendance_router)
+app.include_router(inward_settlement_router)
 app.mount("/media", StaticFiles(directory=UPLOAD_ROOT), name="media")
 
 
