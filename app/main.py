@@ -51,6 +51,22 @@ def init_db():
                     conn.execute(text("ALTER TABLE gate_inward_entries ADD COLUMN mandi_updated_by INTEGER REFERENCES users(id)"))
                 if "mandi_updated_at" not in cols:
                     conn.execute(text("ALTER TABLE gate_inward_entries ADD COLUMN mandi_updated_at TIMESTAMP WITH TIME ZONE"))
+
+        if "appointments" in inspector.get_table_names():
+            appt_cols = {c["name"] for c in inspector.get_columns("appointments")}
+            with engine.begin() as conn:
+                if "reschedule_requested_date" not in appt_cols:
+                    conn.execute(text("ALTER TABLE appointments ADD COLUMN reschedule_requested_date DATE"))
+                if "reschedule_requested_start_time" not in appt_cols:
+                    conn.execute(text("ALTER TABLE appointments ADD COLUMN reschedule_requested_start_time TIME"))
+                if "reschedule_requested_end_time" not in appt_cols:
+                    conn.execute(text("ALTER TABLE appointments ADD COLUMN reschedule_requested_end_time TIME"))
+                if "reschedule_reason" not in appt_cols:
+                    conn.execute(text("ALTER TABLE appointments ADD COLUMN reschedule_reason TEXT"))
+                if "reschedule_reviewed_by_id" not in appt_cols:
+                    conn.execute(text("ALTER TABLE appointments ADD COLUMN reschedule_reviewed_by_id INTEGER REFERENCES users(id)"))
+                if "reschedule_review_notes" not in appt_cols:
+                    conn.execute(text("ALTER TABLE appointments ADD COLUMN reschedule_review_notes TEXT"))
     except Exception as e:
         print(f"[WARNING] Database connection / migration notice: {e}")
 

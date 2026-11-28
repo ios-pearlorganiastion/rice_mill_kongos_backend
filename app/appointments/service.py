@@ -24,6 +24,11 @@ def format_appointment(appointment: Appointment) -> dict[str, Any]:
     cancelled_by_name = (
         appointment.cancelled_by.full_name if appointment.cancelled_by else None
     )
+    reschedule_reviewed_by_name = (
+        appointment.reschedule_reviewed_by.full_name
+        if appointment.reschedule_reviewed_by
+        else None
+    )
 
     return {
         "id": appointment.id,
@@ -44,6 +49,13 @@ def format_appointment(appointment: Appointment) -> dict[str, Any]:
         "cancelled_by_user_id": appointment.cancelled_by_user_id,
         "cancelled_by_name": cancelled_by_name,
         "cancellation_reason": appointment.cancellation_reason,
+        "reschedule_requested_date": appointment.reschedule_requested_date,
+        "reschedule_requested_start_time": appointment.reschedule_requested_start_time,
+        "reschedule_requested_end_time": appointment.reschedule_requested_end_time,
+        "reschedule_reason": appointment.reschedule_reason,
+        "reschedule_reviewed_by_id": appointment.reschedule_reviewed_by_id,
+        "reschedule_reviewed_by_name": reschedule_reviewed_by_name,
+        "reschedule_review_notes": appointment.reschedule_review_notes,
         "created_at": appointment.created_at,
         "updated_at": appointment.updated_at,
     }
@@ -58,12 +70,20 @@ def get_available_slots(
     if slot_duration_minutes <= 0 or 1440 % slot_duration_minutes != 0:
         slot_duration_minutes = 30
 
-    # Fetch all active appointments on this date
+    # Fetch all active appointments & pending reschedules on this date
     active_appointments = (
         db.query(Appointment)
         .filter(
-            Appointment.meeting_date == meeting_date,
-            Appointment.status.in_(["SCHEDULED", "BUSY_BLOCKED"]),
+            or_(
+                and_(
+                    Appointment.meeting_date == meeting_date,
+                    Appointment.status.in_(["SCHEDULED", "BUSY_BLOCKED", "RESCHEDULE_REQUESTED"]),
+                ),
+                and_(
+                    Appointment.reschedule_requested_date == meeting_date,
+                    Appointment.status == "RESCHEDULE_REQUESTED",
+                ),
+            ),
             Appointment.is_deleted.is_(False),
         )
         .all()
@@ -100,10 +120,18 @@ def get_available_slots(
         # Check overlapping active appointment
         matched_appt: Appointment | None = None
         for appt in active_appointments:
-            # Overlap condition: start < appt.end and end > appt.start
-            if slot_start_time < appt.end_time and slot_end_time > appt.start_time:
-                matched_appt = appt
-                break
+            # Overlap condition on actual meeting date
+            if appt.meeting_date == meeting_date and appt.status in ("SCHEDULED", "BUSY_BLOCKED", "RESCHEDULE_REQUESTED"):
+                if slot_start_time < appt.end_time and slot_end_time > appt.start_time:
+                    matched_appt = appt
+                    break
+            # Overlap condition on requested reschedule date (provisional hold)
+            if appt.reschedule_requested_date == meeting_date and appt.status == "RESCHEDULE_REQUESTED":
+                req_start = appt.reschedule_requested_start_time
+                req_end = appt.reschedule_requested_end_time
+                if req_start and req_end and slot_start_time < req_end and slot_end_time > req_start:
+                    matched_appt = appt
+                    break
 
         if matched_appt:
             if matched_appt.status == "BUSY_BLOCKED":
@@ -432,4 +460,193 @@ def unblock_slot_by_admin(db: Session, block_id: int, admin: User) -> Appointmen
     db.commit()
     db.refresh(block)
     return block
+
+
+def reschedule_appointment(
+    db: Session,
+    appointment_id: int,
+    user: User,
+    new_meeting_date: date,
+    new_start_time: time,
+    new_end_time: time,
+    reason: str | None = None,
+) -> tuple[Appointment, str]:
+    appt = (
+        db.query(Appointment)
+        .filter(Appointment.id == appointment_id, Appointment.is_deleted.is_(False))
+        .first()
+    )
+    if not appt:
+        raise LookupError(f"Appointment with ID {appointment_id} not found.")
+
+    if appt.status in ("COMPLETED", "CANCELLED"):
+        raise ValueError(f"Cannot reschedule an appointment with status '{appt.status}'.")
+
+    is_admin = bool(user.role and user.role.name in ("admin", "owner"))
+    if not is_admin and appt.booked_by_user_id != user.id:
+        raise PermissionError("Access denied: You can only reschedule your own appointments.")
+
+    if new_start_time >= new_end_time:
+        raise ValueError("new_start_time must be earlier than new_end_time.")
+
+    today = date.today()
+    if new_meeting_date < today:
+        raise ValueError("Cannot reschedule appointments to a past date.")
+
+    # Check collision for new slot (excluding current appointment itself)
+    conflict = (
+        db.query(Appointment)
+        .filter(
+            Appointment.id != appt.id,
+            Appointment.is_deleted.is_(False),
+            or_(
+                and_(
+                    Appointment.meeting_date == new_meeting_date,
+                    Appointment.status.in_(["SCHEDULED", "BUSY_BLOCKED", "RESCHEDULE_REQUESTED"]),
+                    Appointment.start_time < new_end_time,
+                    Appointment.end_time > new_start_time,
+                ),
+                and_(
+                    Appointment.reschedule_requested_date == new_meeting_date,
+                    Appointment.status == "RESCHEDULE_REQUESTED",
+                    Appointment.reschedule_requested_start_time < new_end_time,
+                    Appointment.reschedule_requested_end_time > new_start_time,
+                ),
+            ),
+        )
+        .first()
+    )
+    if conflict:
+        state_label = (
+            "busy / blocked by admin"
+            if conflict.status == "BUSY_BLOCKED"
+            else "already booked or reserved"
+        )
+        raise ValueError(
+            f"The slot {new_start_time.strftime('%H:%M')} - {new_end_time.strftime('%H:%M')} "
+            f"on {new_meeting_date} is {state_label}. Please choose an available slot."
+        )
+
+    if is_admin:
+        # Admin direct 1-click reschedule (Instant confirmation)
+        appt.meeting_date = new_meeting_date
+        appt.start_time = new_start_time
+        appt.end_time = new_end_time
+        appt.status = "SCHEDULED"
+        appt.reschedule_requested_date = None
+        appt.reschedule_requested_start_time = None
+        appt.reschedule_requested_end_time = None
+        appt.reschedule_reason = reason
+        appt.reschedule_reviewed_by_id = user.id
+        appt.reschedule_review_notes = f"Directly rescheduled by Admin ({user.full_name})"
+        appt.updated_by = user.id
+        db.commit()
+        db.refresh(appt)
+        return appt, "Appointment rescheduled directly by Admin."
+    else:
+        # Staff 1-click reschedule request (Requires Admin confirmation)
+        appt.status = "RESCHEDULE_REQUESTED"
+        appt.reschedule_requested_date = new_meeting_date
+        appt.reschedule_requested_start_time = new_start_time
+        appt.reschedule_requested_end_time = new_end_time
+        appt.reschedule_reason = reason
+        appt.reschedule_reviewed_by_id = None
+        appt.reschedule_review_notes = None
+        appt.updated_by = user.id
+        db.commit()
+        db.refresh(appt)
+        return appt, "Reschedule request submitted successfully. Awaiting Admin confirmation."
+
+
+def review_reschedule_request(
+    db: Session,
+    appointment_id: int,
+    admin: User,
+    action: str,
+    notes: str | None = None,
+) -> tuple[Appointment, str]:
+    appt = (
+        db.query(Appointment)
+        .filter(Appointment.id == appointment_id, Appointment.is_deleted.is_(False))
+        .first()
+    )
+    if not appt:
+        raise LookupError(f"Appointment with ID {appointment_id} not found.")
+
+    if appt.status != "RESCHEDULE_REQUESTED":
+        raise ValueError(
+            f"Appointment does not have a pending reschedule request (current status: '{appt.status}')."
+        )
+
+    clean_action = action.strip().upper()
+    if clean_action == "APPROVE":
+        if (
+            not appt.reschedule_requested_date
+            or not appt.reschedule_requested_start_time
+            or not appt.reschedule_requested_end_time
+        ):
+            raise ValueError("Incomplete reschedule request data on appointment.")
+
+        # Check collision again just before confirming
+        conflict = (
+            db.query(Appointment)
+            .filter(
+                Appointment.id != appt.id,
+                Appointment.is_deleted.is_(False),
+                Appointment.meeting_date == appt.reschedule_requested_date,
+                Appointment.status.in_(["SCHEDULED", "BUSY_BLOCKED"]),
+                Appointment.start_time < appt.reschedule_requested_end_time,
+                Appointment.end_time > appt.reschedule_requested_start_time,
+            )
+            .first()
+        )
+        if conflict:
+            raise ValueError(
+                f"Requested slot on {appt.reschedule_requested_date} is no longer available."
+            )
+
+        # Move to new date/time & confirm
+        appt.meeting_date = appt.reschedule_requested_date
+        appt.start_time = appt.reschedule_requested_start_time
+        appt.end_time = appt.reschedule_requested_end_time
+        appt.status = "SCHEDULED"
+        appt.reschedule_reviewed_by_id = admin.id
+        appt.reschedule_review_notes = notes or "Reschedule approved by Admin"
+        appt.reschedule_requested_date = None
+        appt.reschedule_requested_start_time = None
+        appt.reschedule_requested_end_time = None
+        appt.updated_by = admin.id
+        db.commit()
+        db.refresh(appt)
+        return appt, "Reschedule request approved. Meeting moved to new date/time."
+
+    elif clean_action == "REJECT":
+        # Keep original appointment, reject request
+        appt.status = "SCHEDULED"
+        appt.reschedule_reviewed_by_id = admin.id
+        appt.reschedule_review_notes = notes or "Reschedule request rejected by Admin"
+        appt.reschedule_requested_date = None
+        appt.reschedule_requested_start_time = None
+        appt.reschedule_requested_end_time = None
+        appt.updated_by = admin.id
+        db.commit()
+        db.refresh(appt)
+        return appt, "Reschedule request rejected. Original appointment remains scheduled."
+    else:
+        raise ValueError(f"Invalid review action '{action}'. Must be 'APPROVE' or 'REJECT'.")
+
+
+def list_pending_reschedules(db: Session) -> list[Appointment]:
+    return (
+        db.query(Appointment)
+        .filter(
+            Appointment.status == "RESCHEDULE_REQUESTED",
+            Appointment.is_deleted.is_(False),
+        )
+        .order_by(
+            Appointment.reschedule_requested_date.asc(),
+            Appointment.reschedule_requested_start_time.asc(),
+        )
+        .all()
+    )
 

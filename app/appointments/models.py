@@ -24,7 +24,7 @@ class Appointment(Base, AuditMixin):
     appointment_type: Mapped[str] = mapped_column(String(30), default="in_person")
     purpose: Mapped[str | None] = mapped_column(Text, nullable=True)
     
-    # Status: 'SCHEDULED', 'BUSY_BLOCKED', 'CANCELLED', 'COMPLETED'
+    # Status: 'SCHEDULED', 'BUSY_BLOCKED', 'CANCELLED', 'COMPLETED', 'RESCHEDULE_REQUESTED'
     status: Mapped[str] = mapped_column(String(30), default="SCHEDULED", index=True)
     
     cancelled_by_user_id: Mapped[int | None] = mapped_column(
@@ -32,6 +32,17 @@ class Appointment(Base, AuditMixin):
     )
     cancellation_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
 
+    # Reschedule Request Fields (Two-Way Approval Workflow)
+    reschedule_requested_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    reschedule_requested_start_time: Mapped[time | None] = mapped_column(Time, nullable=True)
+    reschedule_requested_end_time: Mapped[time | None] = mapped_column(Time, nullable=True)
+    reschedule_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reschedule_reviewed_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True
+    )
+    reschedule_review_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
     # Relationships
     booked_by = relationship("User", foreign_keys=[booked_by_user_id])
     cancelled_by = relationship("User", foreign_keys=[cancelled_by_user_id])
+    reschedule_reviewed_by = relationship("User", foreign_keys=[reschedule_reviewed_by_id])

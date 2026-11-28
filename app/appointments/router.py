@@ -5,10 +5,12 @@ from sqlalchemy.orm import Session
 from app.appointments import service
 from app.appointments.schemas import (
     AdminBlockSlotRequest,
+    AdminRescheduleReviewRequest,
     AppointmentOut,
     AvailableSlotsResponse,
     BookAppointmentRequest,
     CancelAppointmentRequest,
+    RescheduleAppointmentRequest,
     UpdateAppointmentStatusRequest,
 )
 from app.auth.deps import get_current_user, require_roles
@@ -224,3 +226,86 @@ def admin_update_status(
     except LookupError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
     return _out(appt)
+
+
+# ---------- 9. Reschedule Appointment (Staff Request or Admin Direct) ----------
+@router.post(
+    "/{appointment_id}/reschedule",
+    response_model=AppointmentOut,
+    summary="1-Click Reschedule Appointment (Staff Request or Admin Direct)",
+    description=(
+        "Allows staff to request a meeting reschedule to a new slot (sets status to 'RESCHEDULE_REQUESTED' "
+        "and provisionally holds the new slot until Admin confirms). If called by Admin/Owner, the reschedule "
+        "is confirmed instantly without requiring approval."
+    ),
+)
+def reschedule_appointment(
+    appointment_id: int,
+    data: RescheduleAppointmentRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        appt, msg = service.reschedule_appointment(
+            db,
+            appointment_id=appointment_id,
+            user=current_user,
+            new_meeting_date=data.new_meeting_date,
+            new_start_time=data.new_start_time,
+            new_end_time=data.new_end_time,
+            reason=data.reason,
+        )
+    except LookupError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+    except PermissionError as e:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    return _out(appt)
+
+
+# ---------- 10. Admin: Review Pending Reschedule Request ----------
+@router.post(
+    "/admin/{appointment_id}/review-reschedule",
+    response_model=AppointmentOut,
+    summary="Admin: Review & Confirm/Reject Staff Reschedule Request",
+    description=(
+        "Allows Admin/Owner to approve or reject a staff reschedule request. "
+        "If 'APPROVE': Meeting date/time is updated to the requested slot, old slot is freed, and status becomes 'SCHEDULED'. "
+        "If 'REJECT': Meeting remains at the original slot, requested slot is freed, and status reverts to 'SCHEDULED'."
+    ),
+)
+def admin_review_reschedule(
+    appointment_id: int,
+    data: AdminRescheduleReviewRequest,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_roles("admin", "owner")),
+):
+    try:
+        appt, msg = service.review_reschedule_request(
+            db,
+            appointment_id=appointment_id,
+            admin=admin,
+            action=data.action,
+            notes=data.notes,
+        )
+    except LookupError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    return _out(appt)
+
+
+# ---------- 11. Admin: View Pending Reschedule Requests ----------
+@router.get(
+    "/admin/pending-reschedules",
+    response_model=list[AppointmentOut],
+    summary="Admin: List All Pending Reschedule Requests",
+    description="Returns all appointments currently waiting for Admin reschedule confirmation (status = 'RESCHEDULE_REQUESTED').",
+)
+def admin_list_pending_reschedules(
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_roles("admin", "owner")),
+):
+    appts = service.list_pending_reschedules(db)
+    return [_out(a) for a in appts]

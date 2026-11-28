@@ -285,7 +285,7 @@ def get_inward_invoices_overview(
 @router.get("/invoices/all", response_model=list[InwardInvoiceSummaryItem])
 def list_all_inward_invoices(
     channel: str | None = Query(default=None),
-    status_filter: str | None = Query(default=None, alias="status"),
+    status_filter: str | None = Query(default=None, alias="status"), 
     invoice_type: str | None = Query(default=None),
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=100),
