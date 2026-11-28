@@ -5,11 +5,11 @@ __pycache__/
 uploads/
 
 # Personal seeders and one-off credential fix/verify scripts
-scripts/seed_admin_abhishek.py
-scripts/seed_gateguard_gaurav.py
-scripts/seed_hr_saloni.py
-scripts/seed_supervisor_lavi.py
-scripts/seed_weighbridge_salauddin.py
+scripts/seed_admin_*.py
+scripts/seed_gateguard_*.py
+scripts/seed_hr_*.py
+scripts/seed_supervisor_*.py
+scripts/seed_weighbridge_*.py
 scripts/fix_*.py
 scripts/verify_*.py
 scripts/update_*.py
