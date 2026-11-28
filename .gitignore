@@ -3,3 +3,13 @@ venv/
 __pycache__/
 *.pyc
 uploads/
+
+# Personal seeders and one-off credential fix/verify scripts
+scripts/seed_admin_abhishek.py
+scripts/seed_gateguard_gaurav.py
+scripts/seed_hr_saloni.py
+scripts/seed_supervisor_lavi.py
+scripts/seed_weighbridge_salauddin.py
+scripts/fix_*.py
+scripts/verify_*.py
+scripts/update_*.py
