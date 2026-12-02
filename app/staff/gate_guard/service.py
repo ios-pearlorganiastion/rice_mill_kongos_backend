@@ -1,5 +1,6 @@
-from datetime import datetime, timezone
-from sqlalchemy import func, or_
+from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
+from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 
 from app.auth.models import User
@@ -7,6 +8,9 @@ from app.core.barcode import generate_barcode_base64, generate_barcode_svg_bytes
 from app.staff.base_service import StaffService
 from app.staff.gate_guard.models import GateGuardProfile, GateInwardEntry
 from app.staff.gate_guard.schemas import (
+    GateGuardDashboardOut,
+    GateGuardEntryUpdate,
+    GateGuardRecentEntryItem,
     GateGuardVehicleEntryCreate,
     GateGuardVehicleVerifyOut,
     GateInwardCreate,
@@ -410,6 +414,75 @@ class GateInwardService:
         guard_user = db.query(User).filter(User.id == user_id).first()
         guard_name = guard_user.full_name if guard_user else None
 
+        return self._verify_out(db, entry, guard_name_override=guard_name)
+
+    def _find_entry_by_identifier(self, db: Session, identifier: str) -> GateInwardEntry:
+        raw = str(identifier).strip()
+        clean_id = raw.upper().replace(" ", "")
+        clean_no_hyphen = clean_id.replace("-", "")
+
+        entry = (
+            db.query(GateInwardEntry)
+            .filter(
+                GateInwardEntry.gate_token == clean_id,
+                GateInwardEntry.is_deleted.is_(False),
+            )
+            .first()
+        )
+        if entry:
+            return entry
+
+        if raw.isdigit():
+            entry = (
+                db.query(GateInwardEntry)
+                .filter(
+                    GateInwardEntry.id == int(raw),
+                    GateInwardEntry.is_deleted.is_(False),
+                )
+                .first()
+            )
+            if entry:
+                return entry
+
+        entry = (
+            db.query(GateInwardEntry)
+            .filter(
+                or_(
+                    GateInwardEntry.vehicle_number == clean_id,
+                    GateInwardEntry.vehicle_number == clean_no_hyphen,
+                    func.replace(GateInwardEntry.vehicle_number, "-", "") == clean_no_hyphen,
+                ),
+                GateInwardEntry.is_deleted.is_(False),
+            )
+            .order_by(GateInwardEntry.id.desc())
+            .first()
+        )
+        if entry:
+            return entry
+
+        raise LookupError(f"Gate inward entry not found for identifier '{identifier}'.")
+
+    def _verify_out(
+        self,
+        db: Session,
+        entry: GateInwardEntry,
+        guard_name_override: str | None = None,
+    ) -> GateGuardVehicleVerifyOut:
+        gross_wt = None
+        weigh_rec = (
+            db.query(WeighmentRecord)
+            .filter(WeighmentRecord.inward_id == entry.id, WeighmentRecord.is_deleted.is_(False))
+            .first()
+        )
+        if weigh_rec:
+            gross_wt = weigh_rec.gross_weight
+
+        guard_name = guard_name_override
+        if guard_name is None and entry.gate_verified_by:
+            guard_user = db.query(User).filter(User.id == entry.gate_verified_by).first()
+            if guard_user:
+                guard_name = guard_user.full_name
+
         return GateGuardVehicleVerifyOut(
             inward_id=entry.id,
             gate_token=entry.gate_token,
@@ -423,6 +496,303 @@ class GateInwardService:
             status=entry.status,
             remarks=entry.remarks,
             gate_verified_by_name=guard_name,
+        )
+
+    def update_gate_entry(
+        self,
+        db: Session,
+        identifier: str,
+        data: GateGuardEntryUpdate,
+        user_id: int,
+    ) -> GateGuardVehicleVerifyOut:
+        """
+        Edit gate entry verification details.
+        Allowed ONLY while status is 'GATE_ENTRY_COMPLETED' (or legacy 'REGISTERED').
+        """
+        entry = self._find_entry_by_identifier(db, identifier)
+
+        if entry.status not in ("GATE_ENTRY_COMPLETED", "REGISTERED"):
+            raise ValueError(
+                f"Cannot edit gate entry '{entry.gate_token}': current status is '{entry.status}'. "
+                "Editing is only allowed while status is 'GATE_ENTRY_COMPLETED'."
+            )
+
+        fields_set = data.model_fields_set
+
+        if "driver_name" in fields_set:
+            if not data.driver_name or not data.driver_name.strip():
+                raise ValueError("driver_name cannot be empty.")
+            entry.driver_name = data.driver_name.strip()
+
+        if "driver_mobile" in fields_set:
+            entry.driver_mobile = data.driver_mobile.strip() if data.driver_mobile else ""
+
+        if "transporter_name" in fields_set:
+            entry.transporter_name = data.transporter_name.strip() if data.transporter_name else ""
+
+        if "challan_number" in fields_set:
+            entry.challan_number = data.challan_number.strip() if data.challan_number else None
+
+        if "gate_entry_date_time" in fields_set:
+            if data.gate_entry_date_time is None:
+                raise ValueError("gate_entry_date_time cannot be null.")
+            entry.gate_entry_date_time = data.gate_entry_date_time
+
+        if "remarks" in fields_set:
+            entry.remarks = data.remarks.strip() if data.remarks else None
+
+        entry.updated_by = user_id
+        db.commit()
+        db.refresh(entry)
+        return self._verify_out(db, entry)
+
+    def delete_gate_entry(
+        self,
+        db: Session,
+        identifier: str,
+        user_id: int,
+        permanent: bool = False,
+    ) -> dict:
+        """
+        Delete or revert a Gate Guard entry.
+        - If status == 'GATE_ENTRY_COMPLETED':
+            - permanent=False (default): reverts gate verification back to 'WEIGHBRIDGE_REGISTERED'
+              (clears gate_entry_date_time and gate_verified_by while keeping weighbridge registration).
+            - permanent=True: soft-deletes the GateInwardEntry and linked WeighmentRecord.
+        - If status in ('REGISTERED', 'CANCELLED'): soft-deletes the entry cleanly.
+        """
+        entry = self._find_entry_by_identifier(db, identifier)
+
+        if entry.status not in ("GATE_ENTRY_COMPLETED", "REGISTERED", "CANCELLED"):
+            raise ValueError(
+                f"Cannot delete gate entry '{entry.gate_token}': current status is '{entry.status}'. "
+                "Deletion is only allowed while status is 'GATE_ENTRY_COMPLETED'."
+            )
+
+        if entry.status == "GATE_ENTRY_COMPLETED" and not permanent:
+            entry.status = "WEIGHBRIDGE_REGISTERED"
+            entry.gate_entry_date_time = None
+            entry.gate_verified_by = None
+            entry.updated_by = user_id
+            db.commit()
+            return {
+                "status": "success",
+                "action_taken": "reverted_to_weighbridge_registered",
+                "detail": (
+                    f"Gate entry verification for '{entry.gate_token}' (Vehicle: {entry.vehicle_number}) "
+                    "deleted/reverted. Truck is back in 'WEIGHBRIDGE_REGISTERED' queue."
+                ),
+                "inward_id": entry.id,
+                "gate_token": entry.gate_token,
+                "vehicle_number": entry.vehicle_number,
+                "current_entry_status": entry.status,
+            }
+
+        # Soft-delete inward entry & any linked weighment records
+        weigh_records = (
+            db.query(WeighmentRecord)
+            .filter(
+                WeighmentRecord.inward_id == entry.id,
+                WeighmentRecord.is_deleted.is_(False),
+            )
+            .all()
+        )
+        for rec in weigh_records:
+            rec.is_deleted = True
+            rec.updated_by = user_id
+
+        entry.is_deleted = True
+        entry.updated_by = user_id
+        db.commit()
+        return {
+            "status": "success",
+            "action_taken": "soft_deleted",
+            "detail": f"Gate entry '{entry.gate_token}' (Vehicle: {entry.vehicle_number}) deleted successfully.",
+            "inward_id": entry.id,
+            "gate_token": entry.gate_token,
+            "vehicle_number": entry.vehicle_number,
+            "current_entry_status": "DELETED",
+        }
+
+    def get_dashboard_summary(
+        self,
+        db: Session,
+        current_user: User,
+        target_date: date | None = None,
+    ) -> GateGuardDashboardOut:
+        """
+        Return total truck entries verified by Gate Guard, today's counts, personal counts,
+        pending gate verification queue, inside-mill count, procurement breakdown,
+        gross weight verified today, and recent gate entries.
+        """
+        resolved_date = target_date or datetime.now(timezone.utc).date()
+        day_start = datetime(
+            resolved_date.year, resolved_date.month, resolved_date.day, tzinfo=timezone.utc
+        )
+        day_end = day_start + timedelta(days=1)
+
+        verified_filter = and_(
+            GateInwardEntry.is_deleted.is_(False),
+            GateInwardEntry.status != "CANCELLED",
+            GateInwardEntry.gate_entry_date_time.is_not(None),
+        )
+        today_verified_filter = and_(
+            verified_filter,
+            GateInwardEntry.gate_entry_date_time >= day_start,
+            GateInwardEntry.gate_entry_date_time < day_end,
+        )
+
+        total_done = db.query(func.count(GateInwardEntry.id)).filter(verified_filter).scalar() or 0
+        today_done = db.query(func.count(GateInwardEntry.id)).filter(today_verified_filter).scalar() or 0
+        my_total_done = (
+            db.query(func.count(GateInwardEntry.id))
+            .filter(verified_filter, GateInwardEntry.gate_verified_by == current_user.id)
+            .scalar()
+            or 0
+        )
+        my_today_done = (
+            db.query(func.count(GateInwardEntry.id))
+            .filter(today_verified_filter, GateInwardEntry.gate_verified_by == current_user.id)
+            .scalar()
+            or 0
+        )
+
+        pending_gate_verification_count = (
+            db.query(func.count(GateInwardEntry.id))
+            .filter(
+                GateInwardEntry.status == "WEIGHBRIDGE_REGISTERED",
+                GateInwardEntry.is_deleted.is_(False),
+            )
+            .scalar()
+            or 0
+        )
+        trucks_inside_mill_count = (
+            db.query(func.count(GateInwardEntry.id))
+            .filter(
+                verified_filter,
+                GateInwardEntry.status != "COMPLETED",
+            )
+            .scalar()
+            or 0
+        )
+        completed_exited_trucks_count = (
+            db.query(func.count(GateInwardEntry.id))
+            .filter(
+                verified_filter,
+                GateInwardEntry.status == "COMPLETED",
+            )
+            .scalar()
+            or 0
+        )
+        cancelled_entries_count = (
+            db.query(func.count(GateInwardEntry.id))
+            .filter(
+                GateInwardEntry.status == "CANCELLED",
+                GateInwardEntry.is_deleted.is_(False),
+            )
+            .scalar()
+            or 0
+        )
+        legacy_registered_count = (
+            db.query(func.count(GateInwardEntry.id))
+            .filter(
+                GateInwardEntry.status == "REGISTERED",
+                GateInwardEntry.is_deleted.is_(False),
+            )
+            .scalar()
+            or 0
+        )
+
+        # Procurement channel breakdown (for verified entries)
+        govt_count = (
+            db.query(func.count(GateInwardEntry.id))
+            .filter(
+                verified_filter,
+                func.lower(GateInwardEntry.procurement_channel).like("%gov%"),
+            )
+            .scalar()
+            or 0
+        )
+        private_count = (
+            db.query(func.count(GateInwardEntry.id))
+            .filter(
+                verified_filter,
+                func.lower(GateInwardEntry.procurement_channel).like("%private%"),
+            )
+            .scalar()
+            or 0
+        )
+
+        # Total gross weight of trucks verified through the gate on target_date
+        today_gross_kg_raw = (
+            db.query(func.coalesce(func.sum(WeighmentRecord.gross_weight), 0))
+            .join(GateInwardEntry, WeighmentRecord.inward_id == GateInwardEntry.id)
+            .filter(
+                today_verified_filter,
+                WeighmentRecord.is_deleted.is_(False),
+            )
+            .scalar()
+        )
+        today_gross_kg = round(Decimal(today_gross_kg_raw or 0), 2)
+        today_gross_mt = round(today_gross_kg / Decimal("1000"), 3)
+
+        # Recent 5 verified gate entries
+        recent_rows = (
+            db.query(GateInwardEntry)
+            .filter(verified_filter)
+            .order_by(GateInwardEntry.gate_entry_date_time.desc())
+            .limit(5)
+            .all()
+        )
+        recent_items: list[GateGuardRecentEntryItem] = []
+        for entry in recent_rows:
+            weigh_rec = (
+                db.query(WeighmentRecord)
+                .filter(
+                    WeighmentRecord.inward_id == entry.id,
+                    WeighmentRecord.is_deleted.is_(False),
+                )
+                .first()
+            )
+            guard_name = (
+                entry.gate_verified_by_user.full_name
+                if entry.gate_verified_by_user
+                else None
+            )
+            recent_items.append(
+                GateGuardRecentEntryItem(
+                    inward_id=entry.id,
+                    gate_token=entry.gate_token,
+                    vehicle_number=entry.vehicle_number,
+                    driver_name=entry.driver_name,
+                    material_type=entry.material_type,
+                    procurement_channel=entry.procurement_channel,
+                    gross_weight_kg=weigh_rec.gross_weight if weigh_rec else None,
+                    gate_entry_date_time=entry.gate_entry_date_time,
+                    status=entry.status,
+                    verified_by_name=guard_name,
+                )
+            )
+
+        return GateGuardDashboardOut(
+            target_date=resolved_date,
+            guard_id=current_user.id,
+            guard_name=current_user.full_name,
+            role=current_user.role.name if current_user.role else "unknown",
+            total_gate_entries_done=total_done,
+            today_gate_entries_done=today_done,
+            my_total_gate_entries_done=my_total_done,
+            my_today_gate_entries_done=my_today_done,
+            pending_gate_verification_count=pending_gate_verification_count,
+            trucks_inside_mill_count=trucks_inside_mill_count,
+            completed_exited_trucks_count=completed_exited_trucks_count,
+            cancelled_entries_count=cancelled_entries_count,
+            legacy_registered_entries_count=legacy_registered_count,
+            government_channel_entries_count=govt_count,
+            private_channel_entries_count=private_count,
+            today_total_gross_weight_kg=today_gross_kg,
+            today_total_gross_weight_mt=today_gross_mt,
+            recent_gate_entries=recent_items,
         )
 
 

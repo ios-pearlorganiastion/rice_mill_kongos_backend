@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from datetime import date
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.auth.deps import require_roles
@@ -7,14 +8,19 @@ from app.core.database import get_db
 from app.staff.base_service import clean_optional, profile_fields
 from app.staff.supervisor.models import SupervisorProfile
 from app.staff.supervisor.schemas import (
+    SupervisorDashboardOut,
     SupervisorProfileOut,
     SupervisorStatusRequest,
 )
-from app.staff.supervisor.service import supervisor_service
+from app.staff.supervisor.service import (
+    get_supervisor_dashboard_summary,
+    supervisor_service,
+)
 
 router = APIRouter(prefix="/staff/supervisor", tags=["Staff - Supervisor"])
 
 ALLOWED_MANAGERS = ("owner", "admin", "hr")
+SUPERVISOR_DASHBOARD_ROLES = ("supervisor", "admin", "owner")
 
 
 def _out(profile: SupervisorProfile) -> SupervisorProfileOut:
@@ -27,6 +33,27 @@ def _not_found(e: Exception) -> HTTPException:
 
 def _bad_request(e: Exception) -> HTTPException:
     return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
+# ---------- Supervisor Operational Dashboard ----------
+@router.get("/dashboard", response_model=SupervisorDashboardOut)
+def get_supervisor_dashboard(
+    target_date: date | None = Query(
+        default=None,
+        alias="date",
+        description="Optional date (YYYY-MM-DD) for daily counts (defaults to today UTC)",
+    ),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles(*SUPERVISOR_DASHBOARD_ROLES)),
+):
+    """
+    Supervisor Dashboard:
+    Returns total & daily counts for Weighbridge records, Gate Guard entries,
+    and Supervisor Mandi updates (including personal counts & pending queues).
+    """
+    return get_supervisor_dashboard_summary(
+        db, current_user=current_user, target_date=target_date
+    )
 
 
 # ---------- Create / Register (Owner / Admin / HR) ----------

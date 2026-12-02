@@ -24,6 +24,14 @@ class PunchOutRequest(BaseModel):
     device_meta: Optional[str] = Field(default=None, description="Optional browser or device metadata")
 
 
+class AttendanceLocationOut(BaseModel):
+    latitude: float
+    longitude: float
+    accuracy_meters: Optional[float] = None
+    address: Optional[str] = None
+    google_maps_url: str
+
+
 class AttendanceRecordOut(BaseModel):
     id: int
     user_id: int
@@ -34,8 +42,14 @@ class AttendanceRecordOut(BaseModel):
     attendance_date: date
     punch_in_time: datetime
     punch_out_time: Optional[datetime] = None
+    punch_in_display: str = "N/A"
+    punch_out_display: str = "N/A"
     punch_in_method: str
     punch_out_method: Optional[str] = None
+    punch_in_selfie_url: Optional[str] = None
+    punch_out_selfie_url: Optional[str] = None
+    punch_in_location: Optional[AttendanceLocationOut] = None
+    punch_out_location: Optional[AttendanceLocationOut] = None
     qr_location_code: Optional[str] = None
     qr_location_name: Optional[str] = None
     gross_duration_minutes: int
@@ -51,11 +65,33 @@ class AttendanceRecordOut(BaseModel):
 
 
 class TodayDutyStatusOut(BaseModel):
-    status: str  # "NOT_CHECKED_IN", "ON_DUTY", "OFF_DUTY"
+    attendance_date: Optional[date] = None
+    cycle_start: Optional[datetime] = None
+    cycle_end: Optional[datetime] = None
+    user_id: Optional[int] = None
+    user_name: Optional[str] = None
+    role: Optional[str] = None
+    status: str  # "NOT_CHECKED_IN", "ON_DUTY", "PRESENT", "HALF_DAY", "INCOMPLETE", "ABSENT"
+    can_punch_in: bool = True
+    can_punch_out: bool = False
     shift_name: Optional[str] = None
     shift_timings: Optional[str] = None
     on_duty_since: Optional[datetime] = None
+    punch_in_time: Optional[datetime] = None
+    punch_out_time: Optional[datetime] = None
+    punch_in_display: str = "N/A"
+    punch_out_display: str = "N/A"
+    punch_in_selfie_url: Optional[str] = None
+    punch_out_selfie_url: Optional[str] = None
+    punch_in_location: Optional[AttendanceLocationOut] = None
+    punch_out_location: Optional[AttendanceLocationOut] = None
+    is_live_counting: bool = False
     elapsed_minutes: int = 0
+    todays_working_seconds: int = 0
+    todays_working_minutes: int = 0
+    todays_working_hours: float = 0.0
+    todays_working_formatted: str = "00h 00m 00s"
+    server_time: Optional[datetime] = None
     attendance_record: Optional[AttendanceRecordOut] = None
 
 

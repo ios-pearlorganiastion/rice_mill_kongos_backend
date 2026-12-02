@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -242,6 +242,20 @@ class WeighbridgeInwardRegisterOut(BaseModel):
     barcode_image: str | None = None
 
 
+class WeighbridgeInwardUpdate(BaseModel):
+    vehicle_number: str | None = Field(default=None, min_length=4, max_length=20, examples=["UP32AB1234"])
+    driver_name: str | None = Field(default=None, min_length=2, max_length=100, description="Driver's name")
+    material_type: str | None = Field(default=None, min_length=1, max_length=100, description="Material type (open string)")
+    expected_quantity_unit: str | None = Field(default=None, min_length=1, max_length=50, description="Unit (open string)")
+    arrival_date_time: datetime | None = None
+    transporter_name: str | None = Field(default=None, max_length=150)
+    procurement_channel: str | None = Field(default=None, min_length=1, max_length=50, description="Government or Private")
+    gross_weight: Decimal | None = Field(default=None, gt=0, description="Gross loaded vehicle weight in KG")
+    remarks: str | None = Field(default=None, max_length=500)
+    challan_number: str | None = Field(default=None, max_length=100, description="Optional Challan Number for Government Procurement")
+    private_procurement_details: str | None = Field(default=None, max_length=500, description="String for Private Procurement details")
+
+
 class SupervisorMandiUpdate(BaseModel):
     mandi_name: str = Field(..., min_length=2, max_length=150, description="Mandi yard of origin")
     remarks: str | None = Field(default=None, max_length=500)
@@ -257,4 +271,46 @@ class SupervisorMandiUpdateOut(BaseModel):
     status: str
     mandi_updated_at: datetime | None = None
     remarks: str | None = None
+
+
+# ========================================================
+# Weighbridge Operator Dashboard Schema
+# ========================================================
+
+class WeighbridgeDashboardOut(BaseModel):
+    target_date: date
+    operator_id: int
+    operator_name: str
+    role: str
+
+    # Overall Weighbridge Completion Counts (All-Time)
+    total_completed_weighments: int = 0
+    total_gross_weighments: int = 0
+    total_tare_weighments: int = 0
+
+    # Daily Counts (for target_date, defaults to today UTC)
+    today_completed_weighments: int = 0
+    today_gross_weighments: int = 0
+    today_tare_weighments: int = 0
+
+    # Logged-in Operator's Personal Counts
+    my_completed_weighments: int = 0
+    my_gross_weighments: int = 0
+    my_today_completed_weighments: int = 0
+    my_today_gross_weighments: int = 0
+
+    # Active Queue / Pending Counts
+    pending_gross_count: int = 0
+    pending_tare_count: int = 0
+    discrepancy_flagged_count: int = 0
+    cancelled_count: int = 0
+
+    # Total Net Material Weighed (Completed Weighments)
+    total_net_weight_kg: Decimal = Decimal("0.00")
+    total_net_weight_quintals: Decimal = Decimal("0.00")
+    total_net_weight_mt: Decimal = Decimal("0.000")
+    today_net_weight_kg: Decimal = Decimal("0.00")
+    today_net_weight_quintals: Decimal = Decimal("0.00")
+    today_net_weight_mt: Decimal = Decimal("0.000")
+
 

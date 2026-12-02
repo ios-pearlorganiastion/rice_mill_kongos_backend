@@ -46,5 +46,13 @@ class Settings:
     SMTP_FROM_NAME: str = os.getenv("SMTP_FROM_NAME", "Kognos Mill").strip().strip("'").strip('"')
     SMTP_USE_TLS: bool = os.getenv("SMTP_USE_TLS", "true").strip().lower() in ("true", "1", "yes")
 
+    # Cloudinary Storage Settings
+    CLOUDINARY_CLOUD_NAME: str = os.getenv("CLOUDINARY_CLOUD_NAME", "").strip().strip("'").strip('"')
+    CLOUDINARY_API_KEY: str = os.getenv("CLOUDINARY_API_KEY", "").strip().strip("'").strip('"')
+    CLOUDINARY_API_SECRET: str = os.getenv("CLOUDINARY_API_SECRET", "").strip().strip("'").strip('"')
+    CLOUDINARY_ATTENDANCE_FOLDER: str = os.getenv(
+        "CLOUDINARY_ATTENDANCE_FOLDER", "kognos_crm/attendance_selfies"
+    ).strip().strip("'").strip('"')
+
 
 settings = Settings()

@@ -219,3 +219,22 @@ class InwardInvoiceSummaryItem(BaseModel):
     is_overridden: bool
     shortage_alert_level: str
     created_at: datetime
+
+
+class InwardTokenItem(BaseModel):
+    inward_id: int
+    gate_token: str
+    vehicle_number: str
+    label: str
+    driver_name: str
+    material_type: str
+    procurement_channel: str
+    mandi_name: str | None = None
+    status: str
+    is_godown_unloaded: bool = False
+    arrival_date_time: datetime
+
+
+class InwardTokenListResponse(BaseModel):
+    total: int
+    items: list[InwardTokenItem]

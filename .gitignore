@@ -4,12 +4,9 @@ __pycache__/
 *.pyc
 uploads/
 
-# Personal seeders and one-off credential fix/verify scripts
-scripts/seed_admin_*.py
-scripts/seed_gateguard_*.py
-scripts/seed_hr_*.py
-scripts/seed_supervisor_*.py
-scripts/seed_weighbridge_*.py
-scripts/fix_*.py
-scripts/verify_*.py
-scripts/update_*.py
+# Ignore all local development, testing, generator, and personal scripts
+# while keeping core database seeders tracked
+scripts/*
+!scripts/__init__.py
+!scripts/seed.py
+!scripts/seed_all_roles.py

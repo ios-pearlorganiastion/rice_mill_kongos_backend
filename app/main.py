@@ -67,6 +67,26 @@ def init_db():
                     conn.execute(text("ALTER TABLE appointments ADD COLUMN reschedule_reviewed_by_id INTEGER REFERENCES users(id)"))
                 if "reschedule_review_notes" not in appt_cols:
                     conn.execute(text("ALTER TABLE appointments ADD COLUMN reschedule_review_notes TEXT"))
+
+        if "attendance_records" in inspector.get_table_names():
+            att_col_info = {c["name"]: c for c in inspector.get_columns("attendance_records")}
+            with engine.begin() as conn:
+                for col_name, col_type in (
+                    ("punch_in_selfie", "TEXT"),
+                    ("punch_in_latitude", "DOUBLE PRECISION"),
+                    ("punch_in_longitude", "DOUBLE PRECISION"),
+                    ("punch_in_accuracy_m", "DOUBLE PRECISION"),
+                    ("punch_in_address", "TEXT"),
+                    ("punch_out_selfie", "TEXT"),
+                    ("punch_out_latitude", "DOUBLE PRECISION"),
+                    ("punch_out_longitude", "DOUBLE PRECISION"),
+                    ("punch_out_accuracy_m", "DOUBLE PRECISION"),
+                    ("punch_out_address", "TEXT"),
+                ):
+                    if col_name not in att_col_info:
+                        conn.execute(text(f"ALTER TABLE attendance_records ADD COLUMN {col_name} {col_type}"))
+                    elif col_name in ("punch_in_selfie", "punch_out_selfie") and "VARCHAR" in str(att_col_info[col_name]["type"]).upper():
+                        conn.execute(text(f"ALTER TABLE attendance_records ALTER COLUMN {col_name} TYPE TEXT"))
     except Exception as e:
         print(f"[WARNING] Database connection / migration notice: {e}")
 

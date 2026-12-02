@@ -28,6 +28,7 @@ def send_otp_email(to_email: str, recipient_name: str, otp: str) -> bool:
     )
 
     # Branded HTML version
+    
     html_content = f"""
     <!DOCTYPE html>
     <html>

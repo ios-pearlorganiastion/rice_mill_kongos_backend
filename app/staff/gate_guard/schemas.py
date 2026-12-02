@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from enum import Enum
 from typing import Any
@@ -443,4 +443,55 @@ class GateGuardVehicleVerifyOut(BaseModel):
     status: str
     remarks: str | None = None
     gate_verified_by_name: str | None = None
+
+
+class GateGuardEntryUpdate(BaseModel):
+    driver_name: str | None = Field(default=None, min_length=2, max_length=100)
+    driver_mobile: str | None = Field(default=None, max_length=15)
+    transporter_name: str | None = Field(default=None, max_length=150)
+    challan_number: str | None = Field(default=None, max_length=100)
+    gate_entry_date_time: datetime | None = None
+    remarks: str | None = Field(default=None, max_length=500)
+
+
+class GateGuardRecentEntryItem(BaseModel):
+    inward_id: int
+    gate_token: str
+    vehicle_number: str
+    driver_name: str
+    material_type: str
+    procurement_channel: str
+    gross_weight_kg: Decimal | None = None
+    gate_entry_date_time: datetime | None = None
+    status: str
+    verified_by_name: str | None = None
+
+
+class GateGuardDashboardOut(BaseModel):
+    target_date: date
+    guard_id: int
+    guard_name: str
+    role: str
+
+    # Core Gate Entry Completion Counts
+    total_gate_entries_done: int = 0
+    today_gate_entries_done: int = 0
+    my_total_gate_entries_done: int = 0
+    my_today_gate_entries_done: int = 0
+
+    # Operational Queues & Mill Status Counts
+    pending_gate_verification_count: int = 0
+    trucks_inside_mill_count: int = 0
+    completed_exited_trucks_count: int = 0
+    cancelled_entries_count: int = 0
+    legacy_registered_entries_count: int = 0
+
+    # Procurement Breakdown & Gross Weight Verified Today
+    government_channel_entries_count: int = 0
+    private_channel_entries_count: int = 0
+    today_total_gross_weight_kg: Decimal = Decimal("0.00")
+    today_total_gross_weight_mt: Decimal = Decimal("0.000")
+
+    # Recent Verified Gate Entries Activity Feed
+    recent_gate_entries: list[GateGuardRecentEntryItem] = []
 

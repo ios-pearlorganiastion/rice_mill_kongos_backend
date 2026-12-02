@@ -5,6 +5,7 @@ from sqlalchemy import (
     Boolean,
     Date,
     DateTime,
+    Float,
     ForeignKey,
     Integer,
     Numeric,
@@ -72,9 +73,22 @@ class AttendanceRecord(Base, AuditMixin):
     punch_in_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     punch_out_time: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     
-    # Method can be: "QR_SCAN", "SELF_BUTTON", "HR_MANUAL"
+    # Method can be: "QR_SCAN", "SELF_BUTTON", "SELFIE_GPS", "HR_MANUAL"
     punch_in_method: Mapped[str] = mapped_column(String(50), default="SELF_BUTTON", nullable=False)
     punch_out_method: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+
+    # Selfie & Live GPS Location Verification (stores Cloudinary URL or legacy relative path)
+    punch_in_selfie: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    punch_in_latitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    punch_in_longitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    punch_in_accuracy_m: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    punch_in_address: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+    punch_out_selfie: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    punch_out_latitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    punch_out_longitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    punch_out_accuracy_m: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    punch_out_address: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     
     qr_location_id: Mapped[Optional[int]] = mapped_column(ForeignKey("attendance_qr_locations.id"), nullable=True)
     gross_duration_minutes: Mapped[int] = mapped_column(Integer, default=0)

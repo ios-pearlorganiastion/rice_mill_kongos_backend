@@ -1,6 +1,6 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
-from sqlalchemy import func, or_
+from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 
 from app.auth.models import User
@@ -15,8 +15,10 @@ from app.staff.weighbridge.schemas import (
     SupervisorMandiUpdate,
     SupervisorMandiUpdateOut,
     TareWeighmentCreate,
+    WeighbridgeDashboardOut,
     WeighbridgeInwardRegisterCreate,
     WeighbridgeInwardRegisterOut,
+    WeighbridgeInwardUpdate,
     WeighbridgeLookupOut,
     WeighbridgeSlipOut,
 )
@@ -700,6 +702,148 @@ class WeighmentService:
             barcode_image=generate_barcode_base64(inward_entry.gate_token),
         )
 
+    def update_inward_truck(
+        self,
+        db: Session,
+        identifier: str,
+        data: WeighbridgeInwardUpdate,
+        user_id: int,
+    ) -> GateInwardEntry:
+        """
+        Allow Weighbridge Operator to edit an inward registration ONLY while its
+        status is 'WEIGHBRIDGE_REGISTERED' (before Gate Guard verification or downstream stages).
+        """
+        entry = self.find_inward_entry(db, identifier)
+
+        if entry.status != "WEIGHBRIDGE_REGISTERED":
+            raise ValueError(
+                f"Cannot edit inward record '{entry.gate_token}': current status is '{entry.status}'. "
+                "Editing is only allowed while status is 'WEIGHBRIDGE_REGISTERED'."
+            )
+
+        weigh_rec = (
+            db.query(WeighmentRecord)
+            .filter(
+                WeighmentRecord.inward_id == entry.id,
+                WeighmentRecord.is_deleted.is_(False),
+            )
+            .first()
+        )
+
+        fields_set = data.model_fields_set
+
+        if "vehicle_number" in fields_set:
+            if not data.vehicle_number or not data.vehicle_number.strip():
+                raise ValueError("vehicle_number cannot be empty.")
+            vnum = data.vehicle_number.strip().upper().replace(" ", "")
+            if len(vnum) < 4:
+                raise ValueError("vehicle_number must have at least 4 non-space characters.")
+            if vnum != entry.vehicle_number:
+                active = (
+                    db.query(GateInwardEntry)
+                    .filter(
+                        GateInwardEntry.id != entry.id,
+                        GateInwardEntry.vehicle_number == vnum,
+                        GateInwardEntry.status.notin_(["COMPLETED", "CANCELLED"]),
+                        GateInwardEntry.is_deleted.is_(False),
+                    )
+                    .first()
+                )
+                if active:
+                    raise ValueError(
+                        f"Vehicle '{vnum}' is already actively registered under token '{active.gate_token}' (Status: {active.status})."
+                    )
+                entry.vehicle_number = vnum
+                if weigh_rec:
+                    weigh_rec.vehicle_number = vnum
+
+        for field_name in (
+            "driver_name",
+            "material_type",
+            "expected_quantity_unit",
+            "procurement_channel",
+        ):
+            if field_name in fields_set:
+                val = getattr(data, field_name)
+                if not val or not val.strip():
+                    raise ValueError(f"{field_name} cannot be empty.")
+                setattr(entry, field_name, val.strip())
+
+        if "arrival_date_time" in fields_set:
+            if data.arrival_date_time is None:
+                raise ValueError("arrival_date_time cannot be null.")
+            entry.arrival_date_time = data.arrival_date_time
+            if weigh_rec:
+                weigh_rec.gross_date_time = data.arrival_date_time
+
+        if "transporter_name" in fields_set:
+            entry.transporter_name = data.transporter_name.strip() if data.transporter_name else ""
+
+        if "challan_number" in fields_set:
+            entry.challan_number = data.challan_number.strip() if data.challan_number else None
+
+        if "private_procurement_details" in fields_set:
+            entry.private_procurement_details = (
+                data.private_procurement_details.strip()
+                if data.private_procurement_details
+                else None
+            )
+
+        if "remarks" in fields_set:
+            clean_remarks = data.remarks.strip() if data.remarks else None
+            entry.remarks = clean_remarks
+            if weigh_rec:
+                weigh_rec.gross_remarks = clean_remarks
+
+        if "gross_weight" in fields_set:
+            if data.gross_weight is None or Decimal(data.gross_weight) <= 0:
+                raise ValueError("gross_weight must be greater than 0.")
+            if weigh_rec:
+                weigh_rec.gross_weight = Decimal(data.gross_weight)
+
+        entry.updated_by = user_id
+        if weigh_rec:
+            weigh_rec.updated_by = user_id
+
+        db.commit()
+        db.refresh(entry)
+        return entry
+
+    def delete_inward_truck(
+        self,
+        db: Session,
+        identifier: str,
+        user_id: int,
+    ) -> GateInwardEntry:
+        """
+        Soft-delete an inward truck registration and its linked weighment record
+        ONLY while its status is 'WEIGHBRIDGE_REGISTERED'.
+        """
+        entry = self.find_inward_entry(db, identifier)
+
+        if entry.status != "WEIGHBRIDGE_REGISTERED":
+            raise ValueError(
+                f"Cannot delete inward record '{entry.gate_token}': current status is '{entry.status}'. "
+                "Deletion is only allowed while status is 'WEIGHBRIDGE_REGISTERED'."
+            )
+
+        weigh_records = (
+            db.query(WeighmentRecord)
+            .filter(
+                WeighmentRecord.inward_id == entry.id,
+                WeighmentRecord.is_deleted.is_(False),
+            )
+            .all()
+        )
+        for rec in weigh_records:
+            rec.is_deleted = True
+            rec.updated_by = user_id
+
+        entry.is_deleted = True
+        entry.updated_by = user_id
+        db.commit()
+        return entry
+
     def update_mandi_name(
         self, db: Session, identifier: str, data: SupervisorMandiUpdate, user_id: int
     ) -> SupervisorMandiUpdateOut:
@@ -754,6 +898,297 @@ class WeighmentService:
         limit_val = limit if isinstance(limit, int) else 50
         entries = q.order_by(GateInwardEntry.id.desc()).offset(skip_val).limit(limit_val).all()
         return entries, total
+
+    def format_entry_summary(self, db: Session, entry: GateInwardEntry) -> dict:
+        """
+        Format an inward truck summary including weighment weights, operator info,
+        printable slip payload, and Code 128 barcode image for View / Print UI actions.
+        """
+        weigh_rec = (
+            db.query(WeighmentRecord)
+            .filter(
+                WeighmentRecord.inward_id == entry.id,
+                WeighmentRecord.is_deleted.is_(False),
+            )
+            .first()
+        )
+        gross_wt = weigh_rec.gross_weight if weigh_rec else None
+        gross_slip = weigh_rec.gross_slip_number if weigh_rec else None
+        gross_dt = weigh_rec.gross_date_time if weigh_rec else None
+        tare_wt = weigh_rec.tare_weight if weigh_rec else None
+        tare_slip = weigh_rec.tare_slip_number if weigh_rec else None
+        tare_dt = weigh_rec.tare_date_time if weigh_rec else None
+        net_wt = weigh_rec.net_weight_kg if weigh_rec else None
+
+        gross_op_name = None
+        if weigh_rec and weigh_rec.gross_operator_id:
+            g_user = db.query(User).filter(User.id == weigh_rec.gross_operator_id).first()
+            if g_user:
+                gross_op_name = g_user.full_name
+
+        tare_op_name = None
+        if weigh_rec and weigh_rec.tare_operator_id:
+            t_user = db.query(User).filter(User.id == weigh_rec.tare_operator_id).first()
+            if t_user:
+                tare_op_name = t_user.full_name
+
+        is_tare_done = weigh_rec is not None and tare_wt is not None
+        barcode_data = entry.gate_token
+        barcode_image = generate_barcode_base64(barcode_data) if barcode_data else None
+        slip_title = (
+            "Weighbridge Final Weighment Certificate"
+            if is_tare_done
+            else "Weighbridge Gross Weighment Slip"
+        )
+        active_slip_number = (
+            tare_slip if (is_tare_done and tare_slip) else gross_slip
+        )
+        next_step = (
+            "Proceed to Accounts for settlement / Inward Gate Clearance"
+            if is_tare_done
+            else (
+                "Send the truck to the Gate Guard for physical verification."
+                if entry.status == "WEIGHBRIDGE_REGISTERED"
+                else "Proceed to Godown / Unloading Yard for inspection & unloading"
+            )
+        )
+
+        slip_payload = {
+            "mill_name": "Kongos Rice Mill",
+            "slip_title": slip_title,
+            "slip_number": active_slip_number,
+            "gross_slip_number": gross_slip,
+            "tare_slip_number": tare_slip,
+            "gate_token": entry.gate_token,
+            "vehicle_number": entry.vehicle_number,
+            "driver_name": entry.driver_name,
+            "transporter_name": entry.transporter_name,
+            "material_type": entry.material_type,
+            "expected_quantity_unit": entry.expected_quantity_unit,
+            "procurement_channel": entry.procurement_channel,
+            "mandi_name": entry.mandi_name,
+            "challan_number": entry.challan_number,
+            "private_procurement_details": entry.private_procurement_details,
+            "gross_weight_kg": gross_wt,
+            "gross_date_time": gross_dt or entry.arrival_date_time,
+            "tare_weight_kg": tare_wt,
+            "tare_date_time": tare_dt,
+            "net_weight_kg": net_wt,
+            "gross_operator_name": gross_op_name,
+            "tare_operator_name": tare_op_name,
+            "arrival_date_time": entry.arrival_date_time,
+            "remarks": entry.remarks,
+            "status": entry.status,
+            "barcode_data": barcode_data,
+            "barcode_image": barcode_image,
+            "next_step": next_step,
+        }
+
+        return {
+            "inward_id": entry.id,
+            "gate_token": entry.gate_token,
+            "vehicle_number": entry.vehicle_number,
+            "driver_name": entry.driver_name,
+            "transporter_name": entry.transporter_name,
+            "material_type": entry.material_type,
+            "expected_quantity_unit": entry.expected_quantity_unit,
+            "procurement_channel": entry.procurement_channel,
+            "mandi_name": entry.mandi_name,
+            "mandi_updated_at": entry.mandi_updated_at,
+            "gross_weight_kg": gross_wt,
+            "gross_slip_number": gross_slip,
+            "gross_date_time": gross_dt,
+            "gross_operator_name": gross_op_name,
+            "tare_weight_kg": tare_wt,
+            "tare_slip_number": tare_slip,
+            "tare_date_time": tare_dt,
+            "tare_operator_name": tare_op_name,
+            "net_weight_kg": net_wt,
+            "arrival_date_time": entry.arrival_date_time,
+            "gate_entry_date_time": entry.gate_entry_date_time,
+            "status": entry.status,
+            "challan_number": entry.challan_number,
+            "private_procurement_details": entry.private_procurement_details,
+            "remarks": entry.remarks,
+            "barcode_data": barcode_data,
+            "barcode_image": barcode_image,
+            "slip": slip_payload,
+        }
+
+    def get_dashboard_summary(
+        self,
+        db: Session,
+        current_user: User,
+        target_date: date | None = None,
+    ) -> WeighbridgeDashboardOut:
+        """
+        Return weighbridge completion counts, pending queues, personal operator counts,
+        and net material totals for the dashboard.
+        """
+        resolved_date = target_date or datetime.now(timezone.utc).date()
+        day_start = datetime(
+            resolved_date.year, resolved_date.month, resolved_date.day, tzinfo=timezone.utc
+        )
+        day_end = day_start + timedelta(days=1)
+
+        active_filter = and_(
+            WeighmentRecord.is_deleted.is_(False),
+            WeighmentRecord.status != "CANCELLED",
+        )
+        completed_filter = and_(
+            active_filter,
+            WeighmentRecord.tare_weight.is_not(None),
+        )
+
+        # Overall counts across weighbridge
+        total_gross = db.query(func.count(WeighmentRecord.id)).filter(active_filter).scalar() or 0
+        total_completed = (
+            db.query(func.count(WeighmentRecord.id)).filter(completed_filter).scalar() or 0
+        )
+
+        # Daily counts for resolved_date
+        today_gross = (
+            db.query(func.count(WeighmentRecord.id))
+            .filter(
+                active_filter,
+                WeighmentRecord.gross_date_time >= day_start,
+                WeighmentRecord.gross_date_time < day_end,
+            )
+            .scalar()
+            or 0
+        )
+        today_completed_filter = and_(
+            completed_filter,
+            WeighmentRecord.tare_date_time.is_not(None),
+            WeighmentRecord.tare_date_time >= day_start,
+            WeighmentRecord.tare_date_time < day_end,
+        )
+        today_completed = (
+            db.query(func.count(WeighmentRecord.id)).filter(today_completed_filter).scalar() or 0
+        )
+
+        # Logged-in operator personal counts
+        my_gross = (
+            db.query(func.count(WeighmentRecord.id))
+            .filter(active_filter, WeighmentRecord.gross_operator_id == current_user.id)
+            .scalar()
+            or 0
+        )
+        my_completed = (
+            db.query(func.count(WeighmentRecord.id))
+            .filter(completed_filter, WeighmentRecord.tare_operator_id == current_user.id)
+            .scalar()
+            or 0
+        )
+        my_today_gross = (
+            db.query(func.count(WeighmentRecord.id))
+            .filter(
+                active_filter,
+                WeighmentRecord.gross_operator_id == current_user.id,
+                WeighmentRecord.gross_date_time >= day_start,
+                WeighmentRecord.gross_date_time < day_end,
+            )
+            .scalar()
+            or 0
+        )
+        my_today_completed = (
+            db.query(func.count(WeighmentRecord.id))
+            .filter(
+                today_completed_filter,
+                WeighmentRecord.tare_operator_id == current_user.id,
+            )
+            .scalar()
+            or 0
+        )
+
+        # Pending queues & flags
+        pending_gross_count = (
+            db.query(func.count(GateInwardEntry.id))
+            .filter(
+                GateInwardEntry.status == "REGISTERED",
+                GateInwardEntry.is_deleted.is_(False),
+            )
+            .scalar()
+            or 0
+        )
+        pending_tare_count = (
+            db.query(func.count(WeighmentRecord.id))
+            .join(GateInwardEntry, WeighmentRecord.inward_id == GateInwardEntry.id)
+            .filter(
+                WeighmentRecord.tare_weight.is_(None),
+                WeighmentRecord.is_deleted.is_(False),
+                WeighmentRecord.status != "CANCELLED",
+                GateInwardEntry.is_deleted.is_(False),
+                GateInwardEntry.status.notin_(["CANCELLED", "COMPLETED"]),
+            )
+            .scalar()
+            or 0
+        )
+        discrepancy_flagged_count = (
+            db.query(func.count(WeighmentRecord.id))
+            .filter(
+                active_filter,
+                WeighmentRecord.has_discrepancy.is_(True),
+                WeighmentRecord.discrepancy_status == "FLAGGED",
+            )
+            .scalar()
+            or 0
+        )
+        cancelled_count = (
+            db.query(func.count(WeighmentRecord.id))
+            .filter(
+                WeighmentRecord.is_deleted.is_(False),
+                WeighmentRecord.status == "CANCELLED",
+            )
+            .scalar()
+            or 0
+        )
+
+        # Net weights (completed weighments)
+        net_kg_expr = func.coalesce(
+            WeighmentRecord.net_weight_kg,
+            WeighmentRecord.gross_weight - WeighmentRecord.tare_weight,
+        )
+        total_net_kg_raw = (
+            db.query(func.coalesce(func.sum(net_kg_expr), 0))
+            .filter(completed_filter)
+            .scalar()
+        )
+        today_net_kg_raw = (
+            db.query(func.coalesce(func.sum(net_kg_expr), 0))
+            .filter(today_completed_filter)
+            .scalar()
+        )
+
+        total_net_kg = round(Decimal(total_net_kg_raw or 0), 2)
+        today_net_kg = round(Decimal(today_net_kg_raw or 0), 2)
+
+        return WeighbridgeDashboardOut(
+            target_date=resolved_date,
+            operator_id=current_user.id,
+            operator_name=current_user.full_name,
+            role=current_user.role.name if current_user.role else "unknown",
+            total_completed_weighments=total_completed,
+            total_gross_weighments=total_gross,
+            total_tare_weighments=total_completed,
+            today_completed_weighments=today_completed,
+            today_gross_weighments=today_gross,
+            today_tare_weighments=today_completed,
+            my_completed_weighments=my_completed,
+            my_gross_weighments=my_gross,
+            my_today_completed_weighments=my_today_completed,
+            my_today_gross_weighments=my_today_gross,
+            pending_gross_count=pending_gross_count,
+            pending_tare_count=pending_tare_count,
+            discrepancy_flagged_count=discrepancy_flagged_count,
+            cancelled_count=cancelled_count,
+            total_net_weight_kg=total_net_kg,
+            total_net_weight_quintals=round(total_net_kg / Decimal("100"), 2),
+            total_net_weight_mt=round(total_net_kg / Decimal("1000"), 3),
+            today_net_weight_kg=today_net_kg,
+            today_net_weight_quintals=round(today_net_kg / Decimal("100"), 2),
+            today_net_weight_mt=round(today_net_kg / Decimal("1000"), 3),
+        )
 
 
 weighment_service = WeighmentService()

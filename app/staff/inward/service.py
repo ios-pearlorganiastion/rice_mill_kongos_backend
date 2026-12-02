@@ -29,6 +29,8 @@ from app.staff.inward.schemas import (
     InvoiceManualOverrideRequest,
     InwardFinalizeRequest,
     InwardInvoiceSummaryItem,
+    InwardTokenItem,
+    InwardTokenListResponse,
 )
 
 
@@ -642,6 +644,74 @@ class InwardWorkflowService:
                 )
             )
         return items
+
+    def list_inward_tokens(
+        self,
+        db: Session,
+        search: str | None = None,
+        status_filter: str | None = None,
+        pending_unloading_only: bool = False,
+        include_cancelled: bool = False,
+        skip: int = 0,
+        limit: int = 100,
+    ) -> InwardTokenListResponse:
+        """
+        Return all entered inward gate_tokens and vehicle numbers for dropdowns/selectors
+        in Inward Settlement and Godown Unloading sections.
+        """
+        query = db.query(GateInwardEntry).filter(GateInwardEntry.is_deleted.is_(False))
+
+        if not include_cancelled:
+            query = query.filter(GateInwardEntry.status != "CANCELLED")
+
+        if status_filter and isinstance(status_filter, str) and status_filter.strip():
+            query = query.filter(GateInwardEntry.status == status_filter.strip().upper())
+
+        if search and isinstance(search, str) and search.strip():
+            pattern = f"%{search.strip()}%"
+            query = query.filter(
+                or_(
+                    GateInwardEntry.gate_token.ilike(pattern),
+                    GateInwardEntry.vehicle_number.ilike(pattern),
+                    GateInwardEntry.driver_name.ilike(pattern),
+                    GateInwardEntry.mandi_name.ilike(pattern),
+                )
+            )
+
+        unloaded_ids = {
+            row[0]
+            for row in db.query(InwardGodownUnloading.inward_id)
+            .filter(InwardGodownUnloading.is_deleted.is_(False))
+            .all()
+        }
+        if pending_unloading_only and unloaded_ids:
+            query = query.filter(GateInwardEntry.id.notin_(unloaded_ids))
+
+        total = query.count()
+        entries = (
+            query.order_by(desc(GateInwardEntry.id))
+            .offset(max(0, int(skip)))
+            .limit(max(1, int(limit)))
+            .all()
+        )
+
+        items = [
+            InwardTokenItem(
+                inward_id=e.id,
+                gate_token=e.gate_token,
+                vehicle_number=e.vehicle_number,
+                label=f"{e.gate_token} — {e.vehicle_number}",
+                driver_name=e.driver_name,
+                material_type=e.material_type,
+                procurement_channel=e.procurement_channel,
+                mandi_name=e.mandi_name,
+                status=e.status,
+                is_godown_unloaded=e.id in unloaded_ids,
+                arrival_date_time=e.arrival_date_time,
+            )
+            for e in entries
+        ]
+        return InwardTokenListResponse(total=total, items=items)
 
 
 inward_service = InwardWorkflowService()

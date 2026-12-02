@@ -2,7 +2,7 @@ import json
 from datetime import date, datetime, time, timezone
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.attendance import service
@@ -88,6 +88,78 @@ def employee_punch_out(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
 
+@router.post(
+    "/selfie/punch-in",
+    response_model=AttendanceRecordOut,
+    summary="Employee Punch In with Live Selfie & GPS Location",
+)
+def employee_selfie_punch_in(
+    selfie: UploadFile = File(..., description="Live selfie photo (JPG, PNG, or WEBP, max 2 MB)"),
+    latitude: float = Form(..., description="Current GPS latitude"),
+    longitude: float = Form(..., description="Current GPS longitude"),
+    accuracy_meters: Optional[float] = Form(default=None, description="Optional GPS accuracy in meters"),
+    location_address: Optional[str] = Form(default=None, description="Optional resolved address string"),
+    device_meta: Optional[str] = Form(default=None, description="Optional device metadata"),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Marks Punch In using server IST date & time upon selfie capture, stores the selfie image,
+    and saves live GPS coordinates for any role.
+    """
+    try:
+        record = service.punch_in(
+            db=db,
+            user=user,
+            method="SELFIE_GPS",
+            device_meta=device_meta,
+            selfie_file=selfie,
+            latitude=latitude,
+            longitude=longitude,
+            accuracy_meters=accuracy_meters,
+            location_address=location_address,
+        )
+        return service.format_record_out(record)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
+@router.post(
+    "/selfie/punch-out",
+    response_model=AttendanceRecordOut,
+    summary="Employee Punch Out with Live Selfie & GPS Location",
+)
+def employee_selfie_punch_out(
+    selfie: UploadFile = File(..., description="Live exit selfie photo (JPG, PNG, or WEBP, max 2 MB)"),
+    latitude: float = Form(..., description="Current GPS latitude"),
+    longitude: float = Form(..., description="Current GPS longitude"),
+    accuracy_meters: Optional[float] = Form(default=None, description="Optional GPS accuracy in meters"),
+    location_address: Optional[str] = Form(default=None, description="Optional resolved address string"),
+    device_meta: Optional[str] = Form(default=None, description="Optional device metadata"),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Marks Punch Out using server IST date & time upon selfie capture, stores the exit selfie,
+    saves live GPS coordinates, and freezes daily working hours.
+    """
+    try:
+        record = service.punch_out(
+            db=db,
+            user=user,
+            method="SELFIE_GPS",
+            device_meta=device_meta,
+            selfie_file=selfie,
+            latitude=latitude,
+            longitude=longitude,
+            accuracy_meters=accuracy_meters,
+            location_address=location_address,
+        )
+        return service.format_record_out(record)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
 @router.get(
     "/my-status",
     response_model=TodayDutyStatusOut,
@@ -97,6 +169,25 @@ def get_my_status(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    service.ensure_default_shifts_and_locations(db)
+    return service.get_today_duty_status(db=db, user=user)
+
+
+@router.get(
+    "/dashboard",
+    response_model=TodayDutyStatusOut,
+    summary="Any-Role Dashboard: Today's Punch In/Out (or N/A) & Live Working Hours",
+)
+def get_my_attendance_dashboard(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Universal role dashboard endpoint (works for every authenticated role).
+    Resets daily at 12:00 AM IST (Midnight), runs Shift-Free by default unless HR
+    assigns a shift, returns 'N/A' when punch-in or punch-out is missing,
+    and counts live working hours until punch-out or midnight.
+    """
     service.ensure_default_shifts_and_locations(db)
     return service.get_today_duty_status(db=db, user=user)
 
@@ -112,6 +203,7 @@ def get_my_history(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    service.close_stale_open_sessions(db, service.get_attendance_cycle_date(), user_id=user.id)
     records = (
         db.query(AttendanceRecord)
         .filter(AttendanceRecord.user_id == user.id, AttendanceRecord.is_deleted.is_(False))
@@ -134,9 +226,9 @@ def get_my_summary(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    now = datetime.now(timezone.utc)
-    m = month or now.month
-    y = year or now.year
+    today_ist = service.get_attendance_cycle_date()
+    m = month or today_ist.month
+    y = year or today_ist.year
     return service.get_my_monthly_summary(db=db, user=user, month=m, year=y)
 
 
@@ -155,7 +247,7 @@ def hr_live_dashboard(
     db: Session = Depends(get_db),
 ):
     service.ensure_default_shifts_and_locations(db)
-    d = target_date or datetime.now(timezone.utc).date()
+    d = target_date or service.get_attendance_cycle_date()
     return service.hr_get_live_dashboard(db=db, target_date=d)
 
 

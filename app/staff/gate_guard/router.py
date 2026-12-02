@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile, status
 from sqlalchemy.orm import Session
 
@@ -9,6 +9,8 @@ from app.core.database import get_db
 from app.staff.base_service import clean_optional, profile_fields
 from app.staff.gate_guard.models import GateGuardProfile, GateInwardEntry
 from app.staff.gate_guard.schemas import (
+    GateGuardDashboardOut,
+    GateGuardEntryUpdate,
     GateGuardProfileOut,
     GateGuardStatusRequest,
     GateGuardVehicleEntryCreate,
@@ -91,10 +93,36 @@ OPERATIONAL_ROLES = (
     "owner",
 )
 GATE_OPERATOR_ROLES = ("gate_guard", "admin", "owner")
+GATE_WORKFLOW_ROLES = ("gate_guard", "supervisor", "admin", "owner")
 
 
 # ========================================================
-# Revised Workflow: Step 2 Gate Entry Verification
+# Gate Guard Dashboard
+# ========================================================
+
+@router.get("/dashboard", response_model=GateGuardDashboardOut)
+def get_gate_guard_dashboard(
+    target_date: date | None = Query(
+        default=None,
+        alias="date",
+        description="Optional date (YYYY-MM-DD) for daily gate entry counts (defaults to today UTC)",
+    ),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles(*GATE_WORKFLOW_ROLES)),
+):
+    """
+    Gate Guard Dashboard:
+    Returns total truck entries completed by Gate Guard, today's counts, personal counts,
+    pending gate verification queue, inside-mill active trucks, procurement channel breakdown,
+    total gross weight verified today, and recent gate entries.
+    """
+    return gate_inward_service.get_dashboard_summary(
+        db, current_user=current_user, target_date=target_date
+    )
+
+
+# ========================================================
+# Revised Workflow: Step 2 Gate Entry Verification, Edit & Delete
 # ========================================================
 
 @router.post("/inward/verify-entry", response_model=GateGuardVehicleVerifyOut)
@@ -110,6 +138,49 @@ def verify_gate_entry(
     """
     try:
         return gate_inward_service.verify_and_complete_gate_entry(db, data, current_user.id)
+    except LookupError as e:
+        raise _not_found(e)
+    except ValueError as e:
+        raise _bad_request(e)
+
+
+@router.patch("/inward/entry/{identifier}", response_model=GateGuardVehicleVerifyOut)
+def edit_gate_entry(
+    identifier: str,
+    data: GateGuardEntryUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles(*GATE_WORKFLOW_ROLES)),
+):
+    """
+    Edit Gate Guard entry verification details (driver, mobile, transporter, challan, time, remarks).
+    Allowed ONLY while status is 'GATE_ENTRY_COMPLETED' (or legacy 'REGISTERED').
+    """
+    try:
+        return gate_inward_service.update_gate_entry(db, identifier, data, current_user.id)
+    except LookupError as e:
+        raise _not_found(e)
+    except ValueError as e:
+        raise _bad_request(e)
+
+
+@router.delete("/inward/entry/{identifier}")
+def delete_gate_entry(
+    identifier: str,
+    permanent: bool = Query(
+        default=False,
+        description="If false (default) for GATE_ENTRY_COMPLETED, reverts gate verification back to WEIGHBRIDGE_REGISTERED; if true, soft-deletes the inward record.",
+    ),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles(*GATE_WORKFLOW_ROLES)),
+):
+    """
+    Delete or revert a Gate Guard entry.
+    Allowed ONLY while status is 'GATE_ENTRY_COMPLETED' (or legacy 'REGISTERED'/'CANCELLED').
+    """
+    try:
+        return gate_inward_service.delete_gate_entry(
+            db, identifier, current_user.id, permanent=permanent
+        )
     except LookupError as e:
         raise _not_found(e)
     except ValueError as e:

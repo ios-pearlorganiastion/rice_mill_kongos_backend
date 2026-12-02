@@ -21,6 +21,7 @@ from app.staff.inward.schemas import (
     InvoiceManualOverrideRequest,
     InwardFinalizeRequest,
     InwardInvoiceSummaryItem,
+    InwardTokenListResponse,
 )
 from app.staff.inward.service import inward_service
 
@@ -33,6 +34,79 @@ def _not_found(err: Exception) -> HTTPException:
 
 def _bad_request(err: Exception) -> HTTPException:
     return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(err))
+
+
+# =========================================================================
+# 0. Inward Token & Vehicle Lookup Dropdown (Settlement & Godown Unloading)
+# =========================================================================
+
+INWARD_DROPDOWN_ROLES = (
+    "supervisor",
+    "accounts",
+    "checker",
+    "weighbridge",
+    "gate_guard",
+    "godown_incharge",
+    "admin",
+    "owner",
+)
+
+
+@router.get("/tokens", response_model=InwardTokenListResponse)
+def list_all_inward_tokens_and_vehicles(
+    search: str | None = Query(default=None, description="Search by gate_token, vehicle_number, driver, or mandi"),
+    status_filter: str | None = Query(default=None, alias="status", description="Optional status filter"),
+    pending_unloading_only: bool = Query(
+        default=False,
+        description="Set true to return only tokens that have not yet completed Godown Unloading",
+    ),
+    include_cancelled: bool = Query(default=False, description="Include cancelled inward entries"),
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=100, ge=1, le=200),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles(*INWARD_DROPDOWN_ROLES)),
+):
+    """
+    Fetch all entered gate_tokens and vehicle numbers for the Inward Settlement
+    and Godown Unloading dropdown / selector.
+    """
+    return inward_service.list_inward_tokens(
+        db,
+        search=search,
+        status_filter=status_filter,
+        pending_unloading_only=pending_unloading_only,
+        include_cancelled=include_cancelled,
+        skip=skip,
+        limit=limit,
+    )
+
+
+@router.get("/godown-unloading/tokens", response_model=InwardTokenListResponse)
+def list_godown_unloading_tokens_and_vehicles(
+    search: str | None = Query(default=None, description="Search by gate_token, vehicle_number, driver, or mandi"),
+    status_filter: str | None = Query(default=None, alias="status", description="Optional status filter"),
+    pending_unloading_only: bool = Query(
+        default=False,
+        description="Set true to return only tokens awaiting Godown Unloading",
+    ),
+    include_cancelled: bool = Query(default=False, description="Include cancelled inward entries"),
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=100, ge=1, le=200),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles(*INWARD_DROPDOWN_ROLES)),
+):
+    """
+    Godown Unloading section alias: returns all entered gate_tokens and vehicle numbers.
+    """
+    return inward_service.list_inward_tokens(
+        db,
+        search=search,
+        status_filter=status_filter,
+        pending_unloading_only=pending_unloading_only,
+        include_cancelled=include_cancelled,
+        skip=skip,
+        limit=limit,
+    )
 
 
 # =========================================================================

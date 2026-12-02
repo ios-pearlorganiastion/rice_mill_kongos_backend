@@ -1,8 +1,10 @@
+import calendar
 import json
 import logging
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Any, Optional
 
+from fastapi import UploadFile
 from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 
@@ -17,6 +19,7 @@ from app.attendance.models import (
     MonthlyAttendanceStatementItem,
 )
 from app.attendance.schemas import (
+    AttendanceLocationOut,
     AttendanceRecordOut,
     HRAttendanceCorrectionRequest,
     HRManualEntryRequest,
@@ -24,8 +27,12 @@ from app.attendance.schemas import (
     TodayDutyStatusOut,
 )
 from app.auth.models import User
+from app.core.uploads import upload_image_to_cloudinary
 
 logger = logging.getLogger(__name__)
+
+IST = timezone(timedelta(hours=5, minutes=30))
+DAILY_CYCLE_CUTOFF_HOUR_IST = 0  # 12:00 AM IST (Midnight) daily cycle reset
 
 
 def _to_utc(dt: Optional[datetime]) -> datetime:
@@ -34,6 +41,81 @@ def _to_utc(dt: Optional[datetime]) -> datetime:
     if dt.tzinfo is None:
         return dt.replace(tzinfo=timezone.utc)
     return dt.astimezone(timezone.utc)
+
+
+def _to_ist(dt: Optional[datetime]) -> datetime:
+    return _to_utc(dt).astimezone(IST)
+
+
+def get_attendance_cycle_date(dt: Optional[datetime] = None) -> date:
+    """
+    Attendance day resets daily at 12:00 AM IST (Midnight):
+      - Each calendar day runs from 00:00:00 IST to 23:59:59 IST.
+    """
+    return _to_ist(dt).date()
+
+
+def get_attendance_cycle_bounds(cycle_date: date) -> tuple[datetime, datetime]:
+    """Returns (cycle_start_ist, cycle_end_ist) for a 12:00 AM -> 12:00 AM IST cycle."""
+    cycle_start = datetime(
+        cycle_date.year,
+        cycle_date.month,
+        cycle_date.day,
+        DAILY_CYCLE_CUTOFF_HOUR_IST,
+        0,
+        0,
+        tzinfo=IST,
+    )
+    return cycle_start, cycle_start + timedelta(days=1)
+
+
+def _format_time_display(dt: Optional[datetime]) -> str:
+    if dt is None:
+        return "N/A"
+    return _to_ist(dt).strftime("%I:%M %p")
+
+
+def _format_duration_hms(total_seconds: int) -> str:
+    secs = max(0, int(total_seconds))
+    hours = secs // 3600
+    minutes = (secs % 3600) // 60
+    rem_secs = secs % 60
+    return f"{hours:02d}h {minutes:02d}m {rem_secs:02d}s"
+
+
+def close_stale_open_sessions(
+    db: Session,
+    current_cycle_date: date,
+    user_id: Optional[int] = None,
+) -> int:
+    """
+    Auto-close any unclosed ON_DUTY sessions from previous days
+    (before the current 12:00 AM IST midnight cutoff) so stale punch-ins stop
+    counting hours forever and punch_out remains None (displayed as 'N/A').
+    """
+    query = db.query(AttendanceRecord).filter(
+        AttendanceRecord.status == "ON_DUTY",
+        AttendanceRecord.punch_out_time.is_(None),
+        AttendanceRecord.is_deleted.is_(False),
+        AttendanceRecord.attendance_date < current_cycle_date,
+    )
+    if user_id is not None:
+        query = query.filter(AttendanceRecord.user_id == user_id)
+
+    stale_records = query.all()
+    if not stale_records:
+        return 0
+
+    for rec in stale_records:
+        rec.status = "INCOMPLETE"
+        rec.gross_duration_minutes = 0
+        rec.net_duration_minutes = 0
+        rec.overtime_minutes = 0
+        if not rec.manual_reason:
+            rec.manual_reason = "Auto-closed at 12:00 AM IST midnight cutoff (no punch-out recorded)"
+
+    db.commit()
+    return len(stale_records)
 
 
 def ensure_default_shifts_and_locations(db: Session) -> None:
@@ -121,7 +203,8 @@ def ensure_default_shifts_and_locations(db: Session) -> None:
 
 def get_user_effective_shift(db: Session, user_id: int, current_dt: datetime) -> Optional[AttendanceShift]:
     """
-    Finds the active shift assignment for a user, or defaults to General Shift / first active shift.
+    Finds an explicitly assigned active shift for a user.
+    Returns None by default (Shift-Free Mode) when no shift is assigned.
     """
     current_date = current_dt.date()
     assignment = (
@@ -141,11 +224,54 @@ def get_user_effective_shift(db: Session, user_id: int, current_dt: datetime) ->
     if assignment and assignment.shift and assignment.shift.is_active:
         return assignment.shift
 
-    # Fallback to General Shift or any active shift
-    gen_shift = db.query(AttendanceShift).filter_by(code="GEN", is_active=True).first()
-    if gen_shift:
-        return gen_shift
-    return db.query(AttendanceShift).filter_by(is_active=True).first()
+    return None
+
+
+def _build_selfie_url(stored_value: Optional[str]) -> Optional[str]:
+    if not stored_value:
+        return None
+    if stored_value.startswith(("http://", "https://")):
+        return stored_value
+    return f"/media/{stored_value.lstrip('/')}"
+
+
+def _build_location_out(
+    latitude: Optional[float],
+    longitude: Optional[float],
+    accuracy_meters: Optional[float] = None,
+    address: Optional[str] = None,
+) -> Optional[AttendanceLocationOut]:
+    if latitude is None or longitude is None:
+        return None
+    return AttendanceLocationOut(
+        latitude=latitude,
+        longitude=longitude,
+        accuracy_meters=accuracy_meters,
+        address=address,
+        google_maps_url=f"https://maps.google.com/?q={latitude},{longitude}",
+    )
+
+
+def _validate_and_save_selfie(
+    method: str,
+    selfie_file: Optional[UploadFile],
+    latitude: Optional[float],
+    longitude: Optional[float],
+) -> Optional[str]:
+    if method == "SELFIE_GPS":
+        if selfie_file is None or not selfie_file.filename:
+            raise ValueError("A live selfie photo is required for selfie attendance.")
+        if latitude is None or longitude is None:
+            raise ValueError("Current GPS latitude and longitude are required.")
+
+    if latitude is not None and not (-90.0 <= float(latitude) <= 90.0):
+        raise ValueError("Invalid GPS latitude (must be between -90 and 90).")
+    if longitude is not None and not (-180.0 <= float(longitude) <= 180.0):
+        raise ValueError("Invalid GPS longitude (must be between -180 and 180).")
+
+    if selfie_file is not None and selfie_file.filename:
+        return upload_image_to_cloudinary(selfie_file)
+    return None
 
 
 def format_record_out(record: AttendanceRecord) -> AttendanceRecordOut:
@@ -167,8 +293,24 @@ def format_record_out(record: AttendanceRecord) -> AttendanceRecordOut:
         attendance_date=record.attendance_date,
         punch_in_time=record.punch_in_time,
         punch_out_time=record.punch_out_time,
+        punch_in_display=_format_time_display(record.punch_in_time),
+        punch_out_display=_format_time_display(record.punch_out_time),
         punch_in_method=record.punch_in_method,
         punch_out_method=record.punch_out_method,
+        punch_in_selfie_url=_build_selfie_url(record.punch_in_selfie),
+        punch_out_selfie_url=_build_selfie_url(record.punch_out_selfie),
+        punch_in_location=_build_location_out(
+            record.punch_in_latitude,
+            record.punch_in_longitude,
+            record.punch_in_accuracy_m,
+            record.punch_in_address,
+        ),
+        punch_out_location=_build_location_out(
+            record.punch_out_latitude,
+            record.punch_out_longitude,
+            record.punch_out_accuracy_m,
+            record.punch_out_address,
+        ),
         qr_location_code=qr_code,
         qr_location_name=qr_name,
         gross_duration_minutes=record.gross_duration_minutes,
@@ -189,14 +331,28 @@ def punch_in(
     method: str = "SELF_BUTTON",
     qr_token: Optional[str] = None,
     device_meta: Optional[str] = None,
+    selfie_file: Optional[UploadFile] = None,
+    latitude: Optional[float] = None,
+    longitude: Optional[float] = None,
+    accuracy_meters: Optional[float] = None,
+    location_address: Optional[str] = None,
+    now_override: Optional[datetime] = None,
 ) -> AttendanceRecord:
     ensure_default_shifts_and_locations(db)
 
-    # 1. Prevent duplicate active session
+    now_utc = _to_utc(now_override)
+    now_ist = _to_ist(now_utc)
+    cycle_date = get_attendance_cycle_date(now_utc)
+
+    # 1. Auto-close any forgotten ON_DUTY session from previous 12 PM cycles
+    close_stale_open_sessions(db, cycle_date, user_id=user.id)
+
+    # 2. Prevent duplicate check-in or multiple sessions within the same 12 PM cycle
     active_session = (
         db.query(AttendanceRecord)
         .filter(
             AttendanceRecord.user_id == user.id,
+            AttendanceRecord.attendance_date == cycle_date,
             AttendanceRecord.status == "ON_DUTY",
             AttendanceRecord.punch_out_time.is_(None),
             AttendanceRecord.is_deleted.is_(False),
@@ -206,7 +362,22 @@ def punch_in(
     if active_session:
         raise ValueError("You are already checked in. Please punch out before starting a new duty session.")
 
-    now_utc = datetime.now(timezone.utc)
+    completed_today = (
+        db.query(AttendanceRecord)
+        .filter(
+            AttendanceRecord.user_id == user.id,
+            AttendanceRecord.attendance_date == cycle_date,
+            AttendanceRecord.punch_out_time.is_not(None),
+            AttendanceRecord.status != "ABSENT",
+            AttendanceRecord.is_deleted.is_(False),
+        )
+        .first()
+    )
+    if completed_today:
+        raise ValueError(
+            "You have already completed today's duty session. A new punch-in opens daily after 12:00 AM IST."
+        )
+
     qr_location = None
 
     # 2. QR Validation if method is QR_SCAN
@@ -260,11 +431,15 @@ def punch_in(
             )
         )
 
-    # 3. Resolve shift & late minutes
-    shift = get_user_effective_shift(db, user.id, now_utc)
+    # 3. Validate GPS & save selfie image (if SELFIE_GPS or file supplied)
+    clean_address = location_address.strip() if location_address and location_address.strip() else None
+    selfie_path = _validate_and_save_selfie(method, selfie_file, latitude, longitude)
+
+    # 4. Resolve shift & late minutes
+    shift = get_user_effective_shift(db, user.id, now_ist)
     late_minutes = 0
     if shift:
-        now_time = now_utc.time()
+        now_time = now_ist.time()
         start_time = shift.start_time
         # Convert to minutes since midnight for comparison
         now_mins = now_time.hour * 60 + now_time.minute
@@ -273,13 +448,18 @@ def punch_in(
         if not shift.is_overnight and now_mins > allowed_mins:
             late_minutes = now_mins - shift_start_mins
 
-    # 4. Create new AttendanceRecord
+    # 5. Create new AttendanceRecord for the active 12 AM IST cycle
     record = AttendanceRecord(
         user_id=user.id,
         shift_id=shift.id if shift else None,
-        attendance_date=now_utc.date(),
+        attendance_date=cycle_date,
         punch_in_time=now_utc,
         punch_in_method=method,
+        punch_in_selfie=selfie_path,
+        punch_in_latitude=float(latitude) if latitude is not None else None,
+        punch_in_longitude=float(longitude) if longitude is not None else None,
+        punch_in_accuracy_m=float(accuracy_meters) if accuracy_meters is not None else None,
+        punch_in_address=clean_address,
         qr_location_id=qr_location.id if qr_location else None,
         late_minutes=max(0, late_minutes),
         status="ON_DUTY",
@@ -296,14 +476,25 @@ def punch_out(
     method: str = "SELF_BUTTON",
     qr_token: Optional[str] = None,
     device_meta: Optional[str] = None,
+    selfie_file: Optional[UploadFile] = None,
+    latitude: Optional[float] = None,
+    longitude: Optional[float] = None,
+    accuracy_meters: Optional[float] = None,
+    location_address: Optional[str] = None,
+    now_override: Optional[datetime] = None,
 ) -> AttendanceRecord:
-    now_utc = datetime.now(timezone.utc)
+    now_utc = _to_utc(now_override)
+    cycle_date = get_attendance_cycle_date(now_utc)
 
-    # 1. Find active session
+    # Auto-close any stale open sessions from previous 12 PM cycles
+    close_stale_open_sessions(db, cycle_date, user_id=user.id)
+
+    # 1. Find active session within current 12 PM cycle
     record = (
         db.query(AttendanceRecord)
         .filter(
             AttendanceRecord.user_id == user.id,
+            AttendanceRecord.attendance_date == cycle_date,
             AttendanceRecord.status == "ON_DUTY",
             AttendanceRecord.punch_out_time.is_(None),
             AttendanceRecord.is_deleted.is_(False),
@@ -348,10 +539,14 @@ def punch_out(
             )
         )
 
-    # 3. Calculate working hours
+    # 2b. Validate GPS & save exit selfie if provided / required
+    clean_address = location_address.strip() if location_address and location_address.strip() else None
+    selfie_path = _validate_and_save_selfie(method, selfie_file, latitude, longitude)
+
+    # 3. Calculate working hours (Shift-Free Mode uses exact worked minutes without forced break deduction)
     gross_minutes = int((_to_utc(now_utc) - _to_utc(record.punch_in_time)).total_seconds() / 60)
     break_mins = 0
-    if record.shift and gross_minutes >= 240:  # If worked at least 4 hrs, apply break deduction
+    if record.shift and gross_minutes >= 240:  # Only apply shift break deduction when a shift is assigned
         break_mins = record.shift.break_duration_minutes
     net_minutes = max(0, gross_minutes - break_mins)
 
@@ -366,9 +561,21 @@ def punch_out(
         else:
             final_status = "PRESENT"
             overtime_minutes = max(0, net_minutes - record.shift.full_day_minimum_minutes)
+    else:
+        # Shift-free standard daily threshold: >= 8h (480 mins) -> PRESENT, < 8h -> HALF_DAY
+        if net_minutes >= 480:
+            final_status = "PRESENT"
+            overtime_minutes = net_minutes - 480
+        else:
+            final_status = "HALF_DAY"
 
     record.punch_out_time = now_utc
     record.punch_out_method = method
+    record.punch_out_selfie = selfie_path
+    record.punch_out_latitude = float(latitude) if latitude is not None else None
+    record.punch_out_longitude = float(longitude) if longitude is not None else None
+    record.punch_out_accuracy_m = float(accuracy_meters) if accuracy_meters is not None else None
+    record.punch_out_address = clean_address
     record.gross_duration_minutes = gross_minutes
     record.net_duration_minutes = net_minutes
     record.overtime_minutes = overtime_minutes
@@ -379,16 +586,27 @@ def punch_out(
     return record
 
 
-def get_today_duty_status(db: Session, user: User) -> TodayDutyStatusOut:
-    now_utc = datetime.now(timezone.utc)
-    today = now_utc.date()
+def get_today_duty_status(
+    db: Session,
+    user: User,
+    now_override: Optional[datetime] = None,
+) -> TodayDutyStatusOut:
+    now_utc = _to_utc(now_override)
+    now_ist = _to_ist(now_utc)
+    cycle_date = get_attendance_cycle_date(now_utc)
+    cycle_start, cycle_end = get_attendance_cycle_bounds(cycle_date)
 
-    # Look for active session or latest record today
+    # Close any stale open sessions from prior 12 PM cycles so today's dashboard resets cleanly
+    close_stale_open_sessions(db, cycle_date, user_id=user.id)
+
+    user_role = user.role.name if user.role else "unknown"
+
+    # Look for active session or latest record in the current 12 PM cycle
     record = (
         db.query(AttendanceRecord)
         .filter(
             AttendanceRecord.user_id == user.id,
-            AttendanceRecord.attendance_date == today,
+            AttendanceRecord.attendance_date == cycle_date,
             AttendanceRecord.is_deleted.is_(False),
         )
         .order_by(AttendanceRecord.punch_in_time.desc())
@@ -396,14 +614,32 @@ def get_today_duty_status(db: Session, user: User) -> TodayDutyStatusOut:
     )
 
     if not record:
-        shift = get_user_effective_shift(db, user.id, now_utc)
+        shift = get_user_effective_shift(db, user.id, now_ist)
         shift_timings = f"{shift.start_time.strftime('%H:%M')} - {shift.end_time.strftime('%H:%M')}" if shift else None
         return TodayDutyStatusOut(
+            attendance_date=cycle_date,
+            cycle_start=cycle_start,
+            cycle_end=cycle_end,
+            user_id=user.id,
+            user_name=user.full_name,
+            role=user_role,
             status="NOT_CHECKED_IN",
+            can_punch_in=True,
+            can_punch_out=False,
             shift_name=shift.name if shift else None,
             shift_timings=shift_timings,
             on_duty_since=None,
+            punch_in_time=None,
+            punch_out_time=None,
+            punch_in_display="N/A",
+            punch_out_display="N/A",
+            is_live_counting=False,
             elapsed_minutes=0,
+            todays_working_seconds=0,
+            todays_working_minutes=0,
+            todays_working_hours=0.0,
+            todays_working_formatted=_format_duration_hms(0),
+            server_time=now_ist,
             attendance_record=None,
         )
 
@@ -414,16 +650,57 @@ def get_today_duty_status(db: Session, user: User) -> TodayDutyStatusOut:
         else None
     )
 
-    elapsed = 0
-    if record.status == "ON_DUTY":
-        elapsed = int((_to_utc(now_utc) - _to_utc(record.punch_in_time)).total_seconds() / 60)
+    is_live = record.status == "ON_DUTY" and record.punch_out_time is None
+    if is_live:
+        working_seconds = max(0, int((now_utc - _to_utc(record.punch_in_time)).total_seconds()))
+    elif record.punch_in_time and record.punch_out_time:
+        working_seconds = max(
+            0, int((_to_utc(record.punch_out_time) - _to_utc(record.punch_in_time)).total_seconds())
+        )
+    else:
+        working_seconds = 0
+
+    working_minutes = working_seconds // 60
+    working_hours = round(working_seconds / 3600.0, 2)
 
     return TodayDutyStatusOut(
+        attendance_date=cycle_date,
+        cycle_start=cycle_start,
+        cycle_end=cycle_end,
+        user_id=user.id,
+        user_name=user.full_name,
+        role=user_role,
         status=record.status,
+        can_punch_in=record.status == "ABSENT",
+        can_punch_out=is_live,
         shift_name=shift_name,
         shift_timings=shift_timings,
-        on_duty_since=record.punch_in_time if record.status == "ON_DUTY" else None,
-        elapsed_minutes=elapsed,
+        on_duty_since=record.punch_in_time if is_live else None,
+        punch_in_time=record.punch_in_time,
+        punch_out_time=record.punch_out_time,
+        punch_in_display=_format_time_display(record.punch_in_time),
+        punch_out_display=_format_time_display(record.punch_out_time),
+        punch_in_selfie_url=_build_selfie_url(record.punch_in_selfie),
+        punch_out_selfie_url=_build_selfie_url(record.punch_out_selfie),
+        punch_in_location=_build_location_out(
+            record.punch_in_latitude,
+            record.punch_in_longitude,
+            record.punch_in_accuracy_m,
+            record.punch_in_address,
+        ),
+        punch_out_location=_build_location_out(
+            record.punch_out_latitude,
+            record.punch_out_longitude,
+            record.punch_out_accuracy_m,
+            record.punch_out_address,
+        ),
+        is_live_counting=is_live,
+        elapsed_minutes=working_minutes if is_live else 0,
+        todays_working_seconds=working_seconds,
+        todays_working_minutes=working_minutes,
+        todays_working_hours=working_hours,
+        todays_working_formatted=_format_duration_hms(working_seconds),
+        server_time=now_ist,
         attendance_record=format_record_out(record),
     )
 
@@ -463,7 +740,7 @@ def get_my_monthly_summary(db: Session, user: User, month: int, year: int) -> My
     return MyMonthlySummaryOut(
         month=month,
         year=year,
-        total_calendar_days=30,  # approximate for display
+        total_calendar_days=calendar.monthrange(year, month)[1],
         present_days=present_count,
         absent_days=absent_count,
         half_days=half_day_count,
@@ -626,6 +903,7 @@ def hr_correct_record(
 
 
 def hr_get_live_dashboard(db: Session, target_date: date) -> dict:
+    close_stale_open_sessions(db, target_date)
     total_active_staff = db.query(User).filter(User.is_active.is_(True), User.is_deleted.is_(False)).count()
 
     records_today = (
@@ -667,6 +945,7 @@ def hr_list_records(
     skip: int = 0,
     limit: int = 50,
 ) -> tuple[list[AttendanceRecord], int]:
+    close_stale_open_sessions(db, get_attendance_cycle_date())
     query = db.query(AttendanceRecord).join(User, AttendanceRecord.user_id == User.id)
 
     if attendance_date:

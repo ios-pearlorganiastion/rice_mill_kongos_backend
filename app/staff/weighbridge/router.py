@@ -1,10 +1,9 @@
-from datetime import datetime
+from datetime import date, datetime
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.auth.deps import require_roles
 from app.auth.models import User
-from app.core.database import get_db
 from app.core.database import get_db
 from app.staff.base_service import clean_optional, profile_fields
 from app.staff.gate_guard.models import GateInwardEntry
@@ -16,8 +15,10 @@ from app.staff.weighbridge.schemas import (
     SupervisorMandiUpdate,
     SupervisorMandiUpdateOut,
     TareWeighmentCreate,
+    WeighbridgeDashboardOut,
     WeighbridgeInwardRegisterCreate,
     WeighbridgeInwardRegisterOut,
+    WeighbridgeInwardUpdate,
     WeighbridgeLookupOut,
     WeighbridgeProfileOut,
     WeighbridgeSlipOut,
@@ -29,6 +30,7 @@ from app.staff.weighbridge.service import weighbridge_service, weighment_service
 router = APIRouter(prefix="/staff/weighbridge", tags=["Staff - Weighbridge"])
 
 OPERATIONAL_ROLES = (
+    "weighbridge",
     "supervisor",
     "gate_guard",
     "godown_incharge",
@@ -127,6 +129,33 @@ def _record_out(db: Session, record: WeighmentRecord) -> WeighmentRecordOut:
         discrepancy_reviewed_at=record.discrepancy_reviewed_at,
         discrepancy_review_notes=record.discrepancy_review_notes,
         created_at=record.created_at,
+    )
+
+
+WEIGHBRIDGE_DASHBOARD_ROLES = ("weighbridge", "supervisor", "admin", "owner")
+
+
+# ========================================================
+# Weighbridge Operator Dashboard
+# ========================================================
+
+@router.get("/dashboard", response_model=WeighbridgeDashboardOut)
+def get_weighbridge_dashboard(
+    target_date: date | None = Query(
+        default=None,
+        alias="date",
+        description="Optional date (YYYY-MM-DD) for daily weighment counts (defaults to today UTC)",
+    ),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles(*WEIGHBRIDGE_DASHBOARD_ROLES)),
+):
+    """
+    Weighbridge Operator Dashboard:
+    Returns total completed weighments (all-time & daily), gross/tare counts,
+    the logged-in operator's own completion counts, active pending queues, and net weights.
+    """
+    return weighment_service.get_dashboard_summary(
+        db, current_user=current_user, target_date=target_date
     )
 
 
@@ -327,74 +356,78 @@ def list_inward_trucks(
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=100),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(*OPERATIONAL_ROLES, "weighbridge")),
+    current_user: User = Depends(require_roles(*OPERATIONAL_ROLES)),
 ):
     """
-    List trucks registered in inward workflow with current stage status.
+    List trucks registered in inward workflow with current stage status,
+    printable slip data, and Code 128 barcode image.
     """
     entries, total = weighment_service.list_inward_trucks(db, status_filter=status_filter, search=search, skip=skip, limit=limit)
-    items = []
-    for e in entries:
-        weigh_rec = db.query(WeighmentRecord).filter(WeighmentRecord.inward_id == e.id).first()
-        gross_wt = weigh_rec.gross_weight if weigh_rec else None
-        gross_slip = weigh_rec.gross_slip_number if weigh_rec else None
-        items.append({
-            "inward_id": e.id,
-            "gate_token": e.gate_token,
-            "vehicle_number": e.vehicle_number,
-            "driver_name": e.driver_name,
-            "transporter_name": e.transporter_name,
-            "material_type": e.material_type,
-            "expected_quantity_unit": e.expected_quantity_unit,
-            "procurement_channel": e.procurement_channel,
-            "mandi_name": e.mandi_name,
-            "gross_weight_kg": gross_wt,
-            "gross_slip_number": gross_slip,
-            "arrival_date_time": e.arrival_date_time,
-            "gate_entry_date_time": e.gate_entry_date_time,
-            "status": e.status,
-            "challan_number": e.challan_number,
-            "private_procurement_details": e.private_procurement_details,
-            "remarks": e.remarks,
-        })
-    return {"total": total, "items": items}
+    return {
+        "total": total,
+        "items": [weighment_service.format_entry_summary(db, e) for e in entries],
+    }
 
 
 @router.get("/inward/{identifier}")
 def get_inward_truck(
     identifier: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(*OPERATIONAL_ROLES, "weighbridge")),
+    current_user: User = Depends(require_roles(*OPERATIONAL_ROLES)),
 ):
     """
-    Fetch truck details by gate token, slip number, or vehicle number.
+    Fetch truck details (with printable slip and barcode) by gate token, slip number, or vehicle number.
     """
     try:
         e = weighment_service.find_inward_entry(db, identifier)
-        weigh_rec = db.query(WeighmentRecord).filter(WeighmentRecord.inward_id == e.id).first()
-        gross_wt = weigh_rec.gross_weight if weigh_rec else None
-        gross_slip = weigh_rec.gross_slip_number if weigh_rec else None
+        return weighment_service.format_entry_summary(db, e)
+    except LookupError as err:
+        raise _not_found(err)
+
+
+@router.patch("/inward/{identifier}")
+def update_inward_truck(
+    identifier: str,
+    data: WeighbridgeInwardUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("weighbridge", "supervisor", "admin", "owner")),
+):
+    """
+    Edit a weighbridge inward registration record.
+    Allowed ONLY when the entry status is 'WEIGHBRIDGE_REGISTERED'.
+    """
+    try:
+        entry = weighment_service.update_inward_truck(db, identifier, data, current_user.id)
+        return weighment_service.format_entry_summary(db, entry)
+    except LookupError as err:
+        raise _not_found(err)
+    except ValueError as err:
+        raise _bad_request(err)
+
+
+@router.delete("/inward/{identifier}")
+def delete_inward_truck(
+    identifier: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("weighbridge", "supervisor", "admin", "owner")),
+):
+    """
+    Delete a weighbridge inward registration record.
+    Allowed ONLY when the entry status is 'WEIGHBRIDGE_REGISTERED'.
+    """
+    try:
+        entry = weighment_service.delete_inward_truck(db, identifier, current_user.id)
         return {
-            "inward_id": e.id,
-            "gate_token": e.gate_token,
-            "vehicle_number": e.vehicle_number,
-            "driver_name": e.driver_name,
-            "transporter_name": e.transporter_name,
-            "material_type": e.material_type,
-            "expected_quantity_unit": e.expected_quantity_unit,
-            "procurement_channel": e.procurement_channel,
-            "mandi_name": e.mandi_name,
-            "gross_weight_kg": gross_wt,
-            "gross_slip_number": gross_slip,
-            "arrival_date_time": e.arrival_date_time,
-            "gate_entry_date_time": e.gate_entry_date_time,
-            "status": e.status,
-            "challan_number": e.challan_number,
-            "private_procurement_details": e.private_procurement_details,
-            "remarks": e.remarks,
+            "status": "success",
+            "detail": f"Inward record '{entry.gate_token}' (Vehicle: {entry.vehicle_number}) deleted successfully.",
+            "inward_id": entry.id,
+            "gate_token": entry.gate_token,
+            "vehicle_number": entry.vehicle_number,
         }
     except LookupError as err:
         raise _not_found(err)
+    except ValueError as err:
+        raise _bad_request(err)
 
 
 @router.patch("/inward/{identifier}/mandi", response_model=SupervisorMandiUpdateOut)
