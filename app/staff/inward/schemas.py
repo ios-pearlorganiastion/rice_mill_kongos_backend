@@ -1,5 +1,6 @@
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
+from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -41,6 +42,9 @@ class QualityCheckOut(BaseModel):
 
     id: int
     inward_id: int
+    gate_token: str | None = None
+    vehicle_number: str | None = None
+    material_type: str | None = None
     qc_stage: str
     moisture_percent: Decimal
     product_ratio_percent: Decimal
@@ -48,6 +52,152 @@ class QualityCheckOut(BaseModel):
     inspector_name: str | None = None
     inspected_at: datetime
     remarks: str | None = None
+    sample_photo_url: str | None = None
+    decision: str = "APPROVED"
+    is_flagged: bool = False
+    flag_reason: str | None = None
+    admin_review_status: str | None = None
+    admin_reviewed_by_name: str | None = None
+    admin_reviewed_at: datetime | None = None
+    admin_review_notes: str | None = None
+
+
+class QualityCheckUpdate(BaseModel):
+    moisture_percent: Decimal | None = Field(default=None, ge=0, le=100)
+    product_ratio_percent: Decimal | None = Field(default=None, ge=0, le=100)
+    bata_kg: Decimal | None = Field(default=None, ge=0)
+    remarks: str | None = None
+    reason: str = Field(default="QC correction by checker", min_length=3, max_length=500)
+
+
+class QCDecisionRequest(BaseModel):
+    qc_stage: Literal["INITIAL_QC", "FINAL_QC"] = "INITIAL_QC"
+    decision: Literal["APPROVED", "ON_HOLD", "REJECTED"]
+    reason: str = Field(..., min_length=3, max_length=500, description="Reason for hold/rejection or approval note")
+
+
+class QCStandardUpsertRequest(BaseModel):
+    material_type: str = Field(..., min_length=1, max_length=100, description="Material name e.g. Paddy, Wheat, or DEFAULT")
+    max_moisture_percent: Decimal = Field(..., ge=0, le=100)
+    min_product_ratio_percent: Decimal = Field(..., ge=0, le=100)
+    max_bata_kg: Decimal = Field(..., ge=0)
+    is_active: bool = True
+
+
+class QCStandardOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    material_type: str
+    max_moisture_percent: Decimal
+    min_product_ratio_percent: Decimal
+    max_bata_kg: Decimal
+    is_active: bool
+    updated_at: datetime | None = None
+    updated_by_name: str | None = None
+
+
+class AdminQCReviewRequest(BaseModel):
+    action: Literal["ADMIN_APPROVED", "RECHECK_REQUESTED", "REJECTED"]
+    notes: str = Field(..., min_length=3, max_length=500)
+
+
+class AdminQCOverrideRequest(BaseModel):
+    moisture_percent: Decimal | None = Field(default=None, ge=0, le=100)
+    product_ratio_percent: Decimal | None = Field(default=None, ge=0, le=100)
+    bata_kg: Decimal | None = Field(default=None, ge=0)
+    decision: Literal["APPROVED", "ON_HOLD", "REJECTED"] | None = None
+    remarks: str | None = None
+    reason: str = Field(..., min_length=3, max_length=500, description="Mandatory audit reason for admin override")
+
+
+class QCAuditLogOut(BaseModel):
+    id: int
+    qc_id: int
+    inward_id: int
+    action: str
+    field_name: str
+    old_value: str
+    new_value: str
+    reason: str
+    modified_by_name: str | None = None
+    created_at: datetime
+
+
+class CheckerDashboardOut(BaseModel):
+    target_date: date
+    checker_id: int
+    checker_name: str
+    role: str
+    total_qc_checks: int = 0
+    today_qc_checks: int = 0
+    initial_qc_count: int = 0
+    final_qc_count: int = 0
+    my_total_qc_checks: int = 0
+    my_today_qc_checks: int = 0
+    pending_initial_qc_count: int = 0
+    pending_final_qc_count: int = 0
+    flagged_qc_count: int = 0
+    on_hold_count: int = 0
+    rejected_count: int = 0
+    today_avg_moisture: Decimal = Decimal("0.00")
+    today_avg_ratio: Decimal = Decimal("0.00")
+    today_total_bata_kg: Decimal = Decimal("0.00")
+
+
+class CheckerQueueItemOut(BaseModel):
+    inward_id: int
+    gate_token: str
+    vehicle_number: str
+    driver_name: str
+    material_type: str
+    procurement_channel: str
+    mandi_name: str | None = None
+    entry_status: str
+    has_initial_qc: bool = False
+    has_final_qc: bool = False
+    qc_stage_needed: str
+    is_flagged: bool = False
+    latest_decision: str | None = None
+    arrival_date_time: datetime
+
+
+class CheckerQueueListResponse(BaseModel):
+    total: int
+    items: list[CheckerQueueItemOut]
+
+
+class InspectorAnalyticsItem(BaseModel):
+    inspector_id: int
+    inspector_name: str
+    total_checks: int
+    avg_moisture_percent: Decimal
+    avg_ratio_percent: Decimal
+    total_bata_kg: Decimal
+    flagged_count: int
+
+
+class MandiQCAnalyticsItem(BaseModel):
+    mandi_name: str
+    total_checks: int
+    avg_moisture_percent: Decimal
+    avg_ratio_percent: Decimal
+    total_bata_kg: Decimal
+    flagged_count: int
+
+
+class AdminQCAnalyticsOut(BaseModel):
+    total_checks: int
+    today_checks: int
+    flagged_count: int
+    pending_admin_review_count: int
+    on_hold_count: int
+    rejected_count: int
+    overall_avg_moisture: Decimal
+    overall_avg_ratio: Decimal
+    overall_total_bata_kg: Decimal
+    inspector_breakdown: list[InspectorAnalyticsItem] = []
+    mandi_breakdown: list[MandiQCAnalyticsItem] = []
 
 
 class QualityCheckSummaryOut(BaseModel):

@@ -36,8 +36,51 @@ class InwardQualityCheck(Base, AuditMixin):
     inspected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     remarks: Mapped[str | None] = mapped_column(Text, nullable=True)
 
+    # Extended QC verification, Cloudinary sample photo & Admin review fields
+    sample_photo_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    decision: Mapped[str] = mapped_column(String(30), default="APPROVED", nullable=False)  # APPROVED, ON_HOLD, REJECTED
+    is_flagged: Mapped[bool] = mapped_column(Boolean, default=False, index=True, nullable=False)
+    flag_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    admin_review_status: Mapped[str | None] = mapped_column(String(30), nullable=True)  # PENDING_ADMIN_REVIEW, ADMIN_APPROVED, RECHECK_REQUESTED, REJECTED
+    admin_reviewed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    admin_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    admin_review_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
     gate_inward_entry: Mapped["GateInwardEntry"] = relationship("GateInwardEntry", backref="quality_checks")
     inspector: Mapped["User"] = relationship("User", foreign_keys=[inspector_id])
+    admin_reviewer: Mapped["User | None"] = relationship("User", foreign_keys=[admin_reviewed_by_id])
+
+
+class InwardQCStandard(Base, AuditMixin):
+    __tablename__ = "inward_qc_standards"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    material_type: Mapped[str] = mapped_column(String(100), unique=True, index=True, nullable=False)
+    max_moisture_percent: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("17.00"), nullable=False)
+    min_product_ratio_percent: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("65.00"), nullable=False)
+    max_bata_kg: Mapped[Decimal] = mapped_column(Numeric(10, 2), default=Decimal("500.00"), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    updated_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+
+    updated_by: Mapped["User | None"] = relationship("User", foreign_keys=[updated_by_id])
+
+
+class InwardQCAuditLog(Base):
+    __tablename__ = "inward_qc_audit_logs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    qc_id: Mapped[int] = mapped_column(ForeignKey("inward_quality_checks.id"), index=True, nullable=False)
+    inward_id: Mapped[int] = mapped_column(ForeignKey("gate_inward_entries.id"), index=True, nullable=False)
+    modified_by_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    action: Mapped[str] = mapped_column(String(30), nullable=False)  # EDIT, DELETE, DECISION, ADMIN_REVIEW, ADMIN_OVERRIDE
+    field_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    old_value: Mapped[str] = mapped_column(Text, nullable=False)
+    new_value: Mapped[str] = mapped_column(Text, nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    qc: Mapped["InwardQualityCheck"] = relationship("InwardQualityCheck", backref="audit_logs")
+    modified_by: Mapped["User"] = relationship("User", foreign_keys=[modified_by_id])
 
 
 class InwardGodownUnloading(Base, AuditMixin):

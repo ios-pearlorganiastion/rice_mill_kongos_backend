@@ -87,6 +87,22 @@ def init_db():
                         conn.execute(text(f"ALTER TABLE attendance_records ADD COLUMN {col_name} {col_type}"))
                     elif col_name in ("punch_in_selfie", "punch_out_selfie") and "VARCHAR" in str(att_col_info[col_name]["type"]).upper():
                         conn.execute(text(f"ALTER TABLE attendance_records ALTER COLUMN {col_name} TYPE TEXT"))
+
+        if "inward_quality_checks" in inspector.get_table_names():
+            qc_cols = {c["name"] for c in inspector.get_columns("inward_quality_checks")}
+            with engine.begin() as conn:
+                for col_name, col_type in (
+                    ("sample_photo_url", "TEXT"),
+                    ("decision", "VARCHAR(30) DEFAULT 'APPROVED' NOT NULL"),
+                    ("is_flagged", "BOOLEAN DEFAULT FALSE NOT NULL"),
+                    ("flag_reason", "TEXT"),
+                    ("admin_review_status", "VARCHAR(30)"),
+                    ("admin_reviewed_by_id", "INTEGER REFERENCES users(id)"),
+                    ("admin_reviewed_at", "TIMESTAMP WITH TIME ZONE"),
+                    ("admin_review_notes", "TEXT"),
+                ):
+                    if col_name not in qc_cols:
+                        conn.execute(text(f"ALTER TABLE inward_quality_checks ADD COLUMN {col_name} {col_type}"))
     except Exception as e:
         print(f"[WARNING] Database connection / migration notice: {e}")
 

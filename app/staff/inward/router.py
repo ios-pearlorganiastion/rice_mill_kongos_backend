@@ -1,5 +1,6 @@
 from decimal import Decimal
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from datetime import date
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.auth.deps import require_roles
@@ -11,6 +12,8 @@ from app.staff.inward.schemas import (
     QualityCheckCreate,
     QualityCheckOut,
     QualityCheckSummaryOut,
+    QualityCheckUpdate,
+    QCDecisionRequest,
     GodownUnloadingCreate,
     GodownUnloadingOut,
     TareWeighmentCreate,
@@ -174,18 +177,7 @@ def submit_initial_quality_check(
     """
     try:
         rec = inward_service.record_quality_check(db, token, "INITIAL_QC", data, current_user.id)
-        inspector_name = rec.inspector.full_name if rec.inspector else current_user.full_name
-        return QualityCheckOut(
-            id=rec.id,
-            inward_id=rec.inward_id,
-            qc_stage=rec.qc_stage,
-            moisture_percent=rec.moisture_percent,
-            product_ratio_percent=rec.product_ratio_percent,
-            bata_kg=rec.bata_kg,
-            inspector_name=inspector_name,
-            inspected_at=rec.inspected_at,
-            remarks=rec.remarks,
-        )
+        return inward_service.format_qc_out(rec)
     except LookupError as e:
         raise _not_found(e)
     except ValueError as e:
@@ -205,18 +197,7 @@ def submit_post_unloading_quality_check(
     """
     try:
         rec = inward_service.record_quality_check(db, token, "FINAL_QC", data, current_user.id)
-        inspector_name = rec.inspector.full_name if rec.inspector else current_user.full_name
-        return QualityCheckOut(
-            id=rec.id,
-            inward_id=rec.inward_id,
-            qc_stage=rec.qc_stage,
-            moisture_percent=rec.moisture_percent,
-            product_ratio_percent=rec.product_ratio_percent,
-            bata_kg=rec.bata_kg,
-            inspector_name=inspector_name,
-            inspected_at=rec.inspected_at,
-            remarks=rec.remarks,
-        )
+        return inward_service.format_qc_out(rec)
     except LookupError as e:
         raise _not_found(e)
     except ValueError as e:
@@ -236,6 +217,86 @@ def get_quality_check_summary(
         return inward_service.get_quality_summary(db, token)
     except LookupError as e:
         raise _not_found(e)
+
+
+@router.post("/{token}/qc-photo", response_model=QualityCheckOut)
+def upload_qc_sample_photo(
+    token: str,
+    qc_stage: str = Form("INITIAL_QC", description="INITIAL_QC or FINAL_QC"),
+    photo: UploadFile = File(..., description="Grain sample or moisture meter photo (JPG/PNG/WEBP, max 2 MB)"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("checker", "admin", "owner")),
+):
+    """
+    Upload grain sample or moisture-meter photo to Cloudinary and attach it to the QC record.
+    """
+    try:
+        rec = inward_service.attach_qc_photo(db, token, qc_stage.strip().upper(), photo, current_user.id)
+        return inward_service.format_qc_out(rec)
+    except LookupError as e:
+        raise _not_found(e)
+    except ValueError as e:
+        raise _bad_request(e)
+
+
+@router.patch("/{token}/qc/{qc_id}", response_model=QualityCheckOut)
+def edit_quality_check(
+    token: str,
+    qc_id: int,
+    data: QualityCheckUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("checker", "admin", "owner")),
+):
+    """
+    Edit a QC record (moisture %, ratio %, bata kg, remarks) BEFORE settlement invoice is finalized.
+    Audit logged automatically.
+    """
+    try:
+        rec = inward_service.update_quality_check(db, token, qc_id, data, current_user.id)
+        return inward_service.format_qc_out(rec)
+    except LookupError as e:
+        raise _not_found(e)
+    except ValueError as e:
+        raise _bad_request(e)
+
+
+@router.delete("/{token}/qc/{qc_id}")
+def delete_quality_check(
+    token: str,
+    qc_id: int,
+    reason: str = Query(default="Deleted by checker", min_length=3),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("checker", "admin", "owner")),
+):
+    """
+    Soft-delete a QC record BEFORE settlement invoice is finalized. Audit logged automatically.
+    """
+    try:
+        return inward_service.delete_quality_check(db, token, qc_id, current_user.id, reason=reason)
+    except LookupError as e:
+        raise _not_found(e)
+    except ValueError as e:
+        raise _bad_request(e)
+
+
+@router.post("/{token}/qc-decision", response_model=QualityCheckOut)
+def submit_qc_decision(
+    token: str,
+    data: QCDecisionRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("checker", "admin", "owner")),
+):
+    """
+    Set QC decision (APPROVED, ON_HOLD, or REJECTED) with mandatory reason.
+    ON_HOLD / REJECTED flags the record for Admin review and updates inward entry status.
+    """
+    try:
+        rec = inward_service.record_qc_decision(db, token, data, current_user.id)
+        return inward_service.format_qc_out(rec)
+    except LookupError as e:
+        raise _not_found(e)
+    except ValueError as e:
+        raise _bad_request(e)
 
 
 # =========================================================================

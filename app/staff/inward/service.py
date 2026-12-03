@@ -1,23 +1,40 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timezone
 from decimal import Decimal
+from fastapi import UploadFile
 from sqlalchemy import desc, func, or_
 from sqlalchemy.orm import Session
 
 from app.auth.models import User
+from app.core.uploads import upload_image_to_cloudinary
 from app.staff.gate_guard.models import GateInwardEntry
 from app.staff.weighbridge.models import WeighmentRecord
 from app.staff.inward.models import (
     InwardLaborRate,
     InwardQualityCheck,
+    InwardQCAuditLog,
+    InwardQCStandard,
     InwardGodownUnloading,
     InwardInvoice,
     InwardInvoiceAuditLog,
 )
 from app.staff.inward.schemas import (
+    AdminQCAnalyticsOut,
+    AdminQCOverrideRequest,
+    AdminQCReviewRequest,
+    CheckerDashboardOut,
+    CheckerQueueItemOut,
+    CheckerQueueListResponse,
+    InspectorAnalyticsItem,
     LaborRateUpdate,
+    MandiQCAnalyticsItem,
+    QCAuditLogOut,
+    QCDecisionRequest,
+    QCStandardOut,
+    QCStandardUpsertRequest,
     QualityCheckCreate,
     QualityCheckOut,
     QualityCheckSummaryOut,
+    QualityCheckUpdate,
     GodownUnloadingCreate,
     GodownUnloadingOut,
     TareWeighmentCreate,
@@ -102,6 +119,140 @@ class InwardWorkflowService:
     # 2. Quality Check & Manual Bata
     # =========================================================================
 
+    def format_qc_out(self, c: InwardQualityCheck) -> QualityCheckOut:
+        entry = c.gate_inward_entry
+        inspector_name = c.inspector.full_name if c.inspector else None
+        reviewer_name = c.admin_reviewer.full_name if c.admin_reviewer else None
+        return QualityCheckOut(
+            id=c.id,
+            inward_id=c.inward_id,
+            gate_token=entry.gate_token if entry else None,
+            vehicle_number=entry.vehicle_number if entry else None,
+            material_type=entry.material_type if entry else None,
+            qc_stage=c.qc_stage,
+            moisture_percent=c.moisture_percent,
+            product_ratio_percent=c.product_ratio_percent,
+            bata_kg=c.bata_kg,
+            inspector_name=inspector_name,
+            inspected_at=c.inspected_at,
+            remarks=c.remarks,
+            sample_photo_url=c.sample_photo_url,
+            decision=c.decision,
+            is_flagged=c.is_flagged,
+            flag_reason=c.flag_reason,
+            admin_review_status=c.admin_review_status,
+            admin_reviewed_by_name=reviewer_name,
+            admin_reviewed_at=c.admin_reviewed_at,
+            admin_review_notes=c.admin_review_notes,
+        )
+
+    def get_effective_qc_standard(self, db: Session, material_type: str | None) -> InwardQCStandard:
+        mat = (material_type or "DEFAULT").strip()
+        std = (
+            db.query(InwardQCStandard)
+            .filter(
+                func.lower(InwardQCStandard.material_type) == mat.lower(),
+                InwardQCStandard.is_active.is_(True),
+                InwardQCStandard.is_deleted.is_(False),
+            )
+            .first()
+        )
+        if not std:
+            std = (
+                db.query(InwardQCStandard)
+                .filter(
+                    func.lower(InwardQCStandard.material_type) == "default",
+                    InwardQCStandard.is_active.is_(True),
+                    InwardQCStandard.is_deleted.is_(False),
+                )
+                .first()
+            )
+        if not std:
+            std = InwardQCStandard(
+                material_type="DEFAULT",
+                max_moisture_percent=Decimal("17.00"),
+                min_product_ratio_percent=Decimal("65.00"),
+                max_bata_kg=Decimal("500.00"),
+                is_active=True,
+            )
+            db.add(std)
+            db.commit()
+            db.refresh(std)
+        return std
+
+    def _evaluate_qc_flags(
+        self,
+        db: Session,
+        material_type: str | None,
+        moisture: Decimal,
+        ratio: Decimal,
+        bata: Decimal,
+        decision: str,
+    ) -> tuple[bool, str | None]:
+        std = self.get_effective_qc_standard(db, material_type)
+        reasons: list[str] = []
+        if decision != "APPROVED":
+            reasons.append(f"QC Decision: {decision}")
+        if Decimal(moisture) > Decimal(std.max_moisture_percent):
+            reasons.append(f"Moisture {moisture}% exceeds limit {std.max_moisture_percent}%")
+        if Decimal(ratio) < Decimal(std.min_product_ratio_percent):
+            reasons.append(f"Ratio {ratio}% below min {std.min_product_ratio_percent}%")
+        if Decimal(bata) > Decimal(std.max_bata_kg):
+            reasons.append(f"Bata {bata}kg exceeds limit {std.max_bata_kg}kg")
+        return (len(reasons) > 0, "; ".join(reasons) if reasons else None)
+
+    def _log_qc_audit(
+        self,
+        db: Session,
+        qc: InwardQualityCheck,
+        user_id: int,
+        action: str,
+        field_name: str,
+        old_val: object,
+        new_val: object,
+        reason: str,
+    ) -> None:
+        db.add(
+            InwardQCAuditLog(
+                qc_id=qc.id,
+                inward_id=qc.inward_id,
+                modified_by_id=user_id,
+                action=action,
+                field_name=field_name,
+                old_value=str(old_val),
+                new_value=str(new_val),
+                reason=reason,
+            )
+        )
+
+    def _ensure_qc_editable(self, db: Session, inward_id: int) -> None:
+        finalized = (
+            db.query(InwardInvoice)
+            .filter(
+                InwardInvoice.inward_id == inward_id,
+                InwardInvoice.status == "FINALIZED",
+                InwardInvoice.is_deleted.is_(False),
+            )
+            .first()
+        )
+        if finalized:
+            raise ValueError(
+                f"Cannot modify QC because settlement invoice '{finalized.invoice_number}' is already FINALIZED. Use Admin override instead."
+            )
+
+    def _sync_material_invoice_if_exists(self, db: Session, entry: GateInwardEntry) -> None:
+        mat_inv = (
+            db.query(InwardInvoice)
+            .filter(
+                InwardInvoice.inward_id == entry.id,
+                InwardInvoice.invoice_type.in_(["MATERIAL_COST", "VENDOR_PAYABLE"]),
+                InwardInvoice.is_deleted.is_(False),
+            )
+            .first()
+        )
+        if mat_inv:
+            self._recalculate_material_invoice(db, entry, mat_inv)
+
     def record_quality_check(
         self, db: Session, token: str, stage: str, data: QualityCheckCreate, user_id: int
     ) -> InwardQualityCheck:
@@ -112,15 +263,24 @@ class InwardWorkflowService:
             .filter(
                 InwardQualityCheck.inward_id == entry.id,
                 InwardQualityCheck.qc_stage == stage,
+                InwardQualityCheck.is_deleted.is_(False),
             )
             .first()
         )
+        is_flagged, flag_reason = self._evaluate_qc_flags(
+            db, entry.material_type, data.moisture_percent, data.product_ratio_percent, data.bata_kg, "APPROVED"
+        )
+        review_status = "PENDING_ADMIN_REVIEW" if is_flagged else None
+
         if existing:
             existing.moisture_percent = data.moisture_percent
             existing.product_ratio_percent = data.product_ratio_percent
             existing.bata_kg = data.bata_kg
             existing.remarks = data.remarks
             existing.inspector_id = user_id
+            existing.is_flagged = is_flagged
+            existing.flag_reason = flag_reason
+            existing.admin_review_status = review_status
             db.commit()
             db.refresh(existing)
             qc_rec = existing
@@ -133,6 +293,10 @@ class InwardWorkflowService:
                 bata_kg=data.bata_kg,
                 inspector_id=user_id,
                 remarks=data.remarks,
+                decision="APPROVED",
+                is_flagged=is_flagged,
+                flag_reason=flag_reason,
+                admin_review_status=review_status,
             )
             db.add(qc_rec)
             db.commit()
@@ -142,43 +306,24 @@ class InwardWorkflowService:
             entry.status = "TIER1_QC_DONE"
         elif stage == "FINAL_QC":
             entry.status = "TIER2_QC_DONE"
-            # If Material invoice already created, update bata in invoice
-            mat_inv = (
-                db.query(InwardInvoice)
-                .filter(
-                    InwardInvoice.inward_id == entry.id,
-                    InwardInvoice.invoice_type.in_(["MATERIAL_COST", "VENDOR_PAYABLE"]),
-                )
-                .first()
-            )
-            if mat_inv:
-                self._recalculate_material_invoice(db, entry, mat_inv)
+            self._sync_material_invoice_if_exists(db, entry)
 
         db.commit()
         return qc_rec
 
     def get_quality_summary(self, db: Session, token: str) -> QualityCheckSummaryOut:
         entry = self.get_inward_entry(db, token)
-        checks = db.query(InwardQualityCheck).filter(InwardQualityCheck.inward_id == entry.id).all()
+        checks = (
+            db.query(InwardQualityCheck)
+            .filter(
+                InwardQualityCheck.inward_id == entry.id,
+                InwardQualityCheck.is_deleted.is_(False),
+            )
+            .all()
+        )
 
         initial_qc = next((c for c in checks if c.qc_stage == "INITIAL_QC"), None)
         final_qc = next((c for c in checks if c.qc_stage == "FINAL_QC"), None)
-
-        def _to_qc_out(c: InwardQualityCheck | None) -> QualityCheckOut | None:
-            if not c:
-                return None
-            inspector_name = c.inspector.full_name if c.inspector else None
-            return QualityCheckOut(
-                id=c.id,
-                inward_id=c.inward_id,
-                qc_stage=c.qc_stage,
-                moisture_percent=c.moisture_percent,
-                product_ratio_percent=c.product_ratio_percent,
-                bata_kg=c.bata_kg,
-                inspector_name=inspector_name,
-                inspected_at=c.inspected_at,
-                remarks=c.remarks,
-            )
 
         avg_moisture = None
         avg_ratio = None
@@ -191,12 +336,166 @@ class InwardWorkflowService:
         return QualityCheckSummaryOut(
             token=entry.gate_token,
             vehicle_number=entry.vehicle_number,
-            initial_qc=_to_qc_out(initial_qc),
-            final_qc=_to_qc_out(final_qc),
+            initial_qc=self.format_qc_out(initial_qc) if initial_qc else None,
+            final_qc=self.format_qc_out(final_qc) if final_qc else None,
             display_avg_moisture=avg_moisture,
             display_avg_ratio=avg_ratio,
             total_bata_kg=total_bata,
         )
+
+    def attach_qc_photo(
+        self, db: Session, token: str, qc_stage: str, photo_file: UploadFile, user_id: int
+    ) -> InwardQualityCheck:
+        entry = self.get_inward_entry(db, token)
+        qc_rec = (
+            db.query(InwardQualityCheck)
+            .filter(
+                InwardQualityCheck.inward_id == entry.id,
+                InwardQualityCheck.qc_stage == qc_stage,
+                InwardQualityCheck.is_deleted.is_(False),
+            )
+            .first()
+        )
+        if not qc_rec:
+            raise LookupError(f"No '{qc_stage}' record found for '{token}'. Submit the QC check first.")
+
+        photo_url = upload_image_to_cloudinary(photo_file, folder="kognos_crm/qc_samples")
+        old_url = qc_rec.sample_photo_url
+        qc_rec.sample_photo_url = photo_url
+        self._log_qc_audit(db, qc_rec, user_id, "EDIT", "sample_photo_url", old_url, photo_url, "Uploaded QC sample photo")
+        db.commit()
+        db.refresh(qc_rec)
+        return qc_rec
+
+    def update_quality_check(
+        self, db: Session, token: str, qc_id: int, data: QualityCheckUpdate, user_id: int
+    ) -> InwardQualityCheck:
+        entry = self.get_inward_entry(db, token)
+        qc_rec = (
+            db.query(InwardQualityCheck)
+            .filter(
+                InwardQualityCheck.id == qc_id,
+                InwardQualityCheck.inward_id == entry.id,
+                InwardQualityCheck.is_deleted.is_(False),
+            )
+            .first()
+        )
+        if not qc_rec:
+            raise LookupError(f"Quality check #{qc_id} not found for inward '{token}'.")
+
+        self._ensure_qc_editable(db, entry.id)
+
+        for field in ("moisture_percent", "product_ratio_percent", "bata_kg", "remarks"):
+            new_val = getattr(data, field)
+            if new_val is not None:
+                old_val = getattr(qc_rec, field)
+                if old_val != new_val:
+                    self._log_qc_audit(db, qc_rec, user_id, "EDIT", field, old_val, new_val, data.reason)
+                    setattr(qc_rec, field, new_val)
+
+        is_flagged, flag_reason = self._evaluate_qc_flags(
+            db,
+            entry.material_type,
+            qc_rec.moisture_percent,
+            qc_rec.product_ratio_percent,
+            qc_rec.bata_kg,
+            qc_rec.decision,
+        )
+        qc_rec.is_flagged = is_flagged
+        qc_rec.flag_reason = flag_reason
+        if is_flagged and not qc_rec.admin_review_status:
+            qc_rec.admin_review_status = "PENDING_ADMIN_REVIEW"
+
+        self._sync_material_invoice_if_exists(db, entry)
+        db.commit()
+        db.refresh(qc_rec)
+        return qc_rec
+
+    def delete_quality_check(
+        self, db: Session, token: str, qc_id: int, user_id: int, reason: str = "Deleted by checker"
+    ) -> dict:
+        entry = self.get_inward_entry(db, token)
+        qc_rec = (
+            db.query(InwardQualityCheck)
+            .filter(
+                InwardQualityCheck.id == qc_id,
+                InwardQualityCheck.inward_id == entry.id,
+                InwardQualityCheck.is_deleted.is_(False),
+            )
+            .first()
+        )
+        if not qc_rec:
+            raise LookupError(f"Quality check #{qc_id} not found for inward '{token}'.")
+
+        self._ensure_qc_editable(db, entry.id)
+        qc_rec.is_deleted = True
+        self._log_qc_audit(db, qc_rec, user_id, "DELETE", "is_deleted", False, True, reason)
+
+        remaining = (
+            db.query(InwardQualityCheck)
+            .filter(
+                InwardQualityCheck.inward_id == entry.id,
+                InwardQualityCheck.is_deleted.is_(False),
+                InwardQualityCheck.id != qc_id,
+            )
+            .all()
+        )
+        stages = {r.qc_stage for r in remaining}
+        if "FINAL_QC" in stages:
+            entry.status = "TIER2_QC_DONE"
+        elif "INITIAL_QC" in stages:
+            entry.status = "TIER1_QC_DONE"
+        elif entry.status in ("TIER1_QC_DONE", "TIER2_QC_DONE", "QC_ON_HOLD", "QC_REJECTED"):
+            entry.status = "SUPERVISOR_UPDATED" if entry.mandi_name else "GATE_ENTRY_COMPLETED"
+
+        self._sync_material_invoice_if_exists(db, entry)
+        db.commit()
+        return {
+            "status": "success",
+            "detail": f"Quality check #{qc_id} ({qc_rec.qc_stage}) deleted for '{entry.gate_token}'.",
+            "qc_id": qc_id,
+            "gate_token": entry.gate_token,
+            "entry_status": entry.status,
+        }
+
+    def record_qc_decision(
+        self, db: Session, token: str, data: QCDecisionRequest, user_id: int
+    ) -> InwardQualityCheck:
+        entry = self.get_inward_entry(db, token)
+        qc_rec = (
+            db.query(InwardQualityCheck)
+            .filter(
+                InwardQualityCheck.inward_id == entry.id,
+                InwardQualityCheck.qc_stage == data.qc_stage,
+                InwardQualityCheck.is_deleted.is_(False),
+            )
+            .first()
+        )
+        if not qc_rec:
+            raise LookupError(f"No '{data.qc_stage}' record found for '{token}'. Submit the QC check first.")
+
+        old_decision = qc_rec.decision
+        qc_rec.decision = data.decision
+        is_flagged, flag_reason = self._evaluate_qc_flags(
+            db,
+            entry.material_type,
+            qc_rec.moisture_percent,
+            qc_rec.product_ratio_percent,
+            qc_rec.bata_kg,
+            data.decision,
+        )
+        qc_rec.is_flagged = is_flagged
+        qc_rec.flag_reason = flag_reason or data.reason
+        if data.decision != "APPROVED":
+            qc_rec.admin_review_status = "PENDING_ADMIN_REVIEW"
+            entry.status = "QC_ON_HOLD" if data.decision == "ON_HOLD" else "QC_REJECTED"
+        else:
+            entry.status = "TIER2_QC_DONE" if data.qc_stage == "FINAL_QC" else "TIER1_QC_DONE"
+
+        self._log_qc_audit(db, qc_rec, user_id, "DECISION", "decision", old_decision, data.decision, data.reason)
+        db.commit()
+        db.refresh(qc_rec)
+        return qc_rec
 
     # =========================================================================
     # 3. Godown Unloading & Invoice 1 (Labor)
@@ -712,6 +1011,470 @@ class InwardWorkflowService:
             for e in entries
         ]
         return InwardTokenListResponse(total=total, items=items)
+
+    # =========================================================================
+    # 7. Checker Dashboard, Queue, History & Admin QC Controls
+    # =========================================================================
+
+    def _date_range_utc(self, target_date: date | None) -> tuple[date, datetime, datetime]:
+        resolved = target_date or datetime.now(timezone.utc).date()
+        start_dt = datetime.combine(resolved, time.min, tzinfo=timezone.utc)
+        end_dt = datetime.combine(resolved, time.max, tzinfo=timezone.utc)
+        return resolved, start_dt, end_dt
+
+    def get_checker_dashboard(
+        self, db: Session, current_user: User, target_date: date | None = None
+    ) -> CheckerDashboardOut:
+        resolved_date, day_start, day_end = self._date_range_utc(target_date)
+        active_qc = db.query(InwardQualityCheck).filter(InwardQualityCheck.is_deleted.is_(False))
+
+        total_qc = active_qc.count()
+        today_qc_rows = active_qc.filter(
+            InwardQualityCheck.inspected_at >= day_start,
+            InwardQualityCheck.inspected_at <= day_end,
+        ).all()
+        today_qc = len(today_qc_rows)
+        initial_qc_count = active_qc.filter(InwardQualityCheck.qc_stage == "INITIAL_QC").count()
+        final_qc_count = active_qc.filter(InwardQualityCheck.qc_stage == "FINAL_QC").count()
+        my_total = active_qc.filter(InwardQualityCheck.inspector_id == current_user.id).count()
+        my_today = sum(1 for r in today_qc_rows if r.inspector_id == current_user.id)
+
+        flagged_count = active_qc.filter(InwardQualityCheck.is_flagged.is_(True)).count()
+        on_hold_count = active_qc.filter(InwardQualityCheck.decision == "ON_HOLD").count()
+        rejected_count = active_qc.filter(InwardQualityCheck.decision == "REJECTED").count()
+
+        # Pending queues across active inward entries
+        active_entries = (
+            db.query(GateInwardEntry)
+            .filter(
+                GateInwardEntry.is_deleted.is_(False),
+                GateInwardEntry.status.notin_(["CANCELLED", "QC_REJECTED"]),
+            )
+            .all()
+        )
+        initial_done_ids = {
+            r[0]
+            for r in db.query(InwardQualityCheck.inward_id)
+            .filter(InwardQualityCheck.qc_stage == "INITIAL_QC", InwardQualityCheck.is_deleted.is_(False))
+            .all()
+        }
+        final_done_ids = {
+            r[0]
+            for r in db.query(InwardQualityCheck.inward_id)
+            .filter(InwardQualityCheck.qc_stage == "FINAL_QC", InwardQualityCheck.is_deleted.is_(False))
+            .all()
+        }
+        unloaded_ids = {
+            r[0]
+            for r in db.query(InwardGodownUnloading.inward_id)
+            .filter(InwardGodownUnloading.is_deleted.is_(False))
+            .all()
+        }
+
+        pending_initial = sum(
+            1
+            for e in active_entries
+            if e.id not in initial_done_ids
+            and e.status in ("GATE_ENTRY_COMPLETED", "SUPERVISOR_UPDATED", "REGISTERED")
+        )
+        pending_final = sum(
+            1
+            for e in active_entries
+            if e.id in unloaded_ids and e.id not in final_done_ids
+        )
+
+        if today_qc > 0:
+            avg_m = round(sum((r.moisture_percent for r in today_qc_rows), Decimal("0.00")) / Decimal(today_qc), 2)
+            avg_r = round(sum((r.product_ratio_percent for r in today_qc_rows), Decimal("0.00")) / Decimal(today_qc), 2)
+            tot_bata = round(sum((r.bata_kg for r in today_qc_rows), Decimal("0.00")), 2)
+        else:
+            avg_m = Decimal("0.00")
+            avg_r = Decimal("0.00")
+            tot_bata = Decimal("0.00")
+
+        return CheckerDashboardOut(
+            target_date=resolved_date,
+            checker_id=current_user.id,
+            checker_name=current_user.full_name,
+            role=current_user.role.name if current_user.role else "checker",
+            total_qc_checks=total_qc,
+            today_qc_checks=today_qc,
+            initial_qc_count=initial_qc_count,
+            final_qc_count=final_qc_count,
+            my_total_qc_checks=my_total,
+            my_today_qc_checks=my_today,
+            pending_initial_qc_count=pending_initial,
+            pending_final_qc_count=pending_final,
+            flagged_qc_count=flagged_count,
+            on_hold_count=on_hold_count,
+            rejected_count=rejected_count,
+            today_avg_moisture=avg_m,
+            today_avg_ratio=avg_r,
+            today_total_bata_kg=tot_bata,
+        )
+
+    def list_checker_queue(
+        self,
+        db: Session,
+        stage: str | None = None,
+        search: str | None = None,
+        skip: int = 0,
+        limit: int = 50,
+    ) -> CheckerQueueListResponse:
+        query = db.query(GateInwardEntry).filter(
+            GateInwardEntry.is_deleted.is_(False),
+            GateInwardEntry.status != "CANCELLED",
+        )
+        if search and search.strip():
+            term = f"%{search.strip()}%"
+            query = query.filter(
+                or_(
+                    GateInwardEntry.gate_token.ilike(term),
+                    GateInwardEntry.vehicle_number.ilike(term),
+                    GateInwardEntry.driver_name.ilike(term),
+                    GateInwardEntry.mandi_name.ilike(term),
+                )
+            )
+
+        entries = query.order_by(desc(GateInwardEntry.id)).all()
+        all_qcs = db.query(InwardQualityCheck).filter(InwardQualityCheck.is_deleted.is_(False)).all()
+        qc_by_inward: dict[int, list[InwardQualityCheck]] = {}
+        for q in all_qcs:
+            qc_by_inward.setdefault(q.inward_id, []).append(q)
+        unloaded_ids = {
+            r[0]
+            for r in db.query(InwardGodownUnloading.inward_id)
+            .filter(InwardGodownUnloading.is_deleted.is_(False))
+            .all()
+        }
+
+        filtered: list[CheckerQueueItemOut] = []
+        stage_norm = (stage or "").strip().upper()
+        for e in entries:
+            qcs = qc_by_inward.get(e.id, [])
+            has_init = any(q.qc_stage == "INITIAL_QC" for q in qcs)
+            has_final = any(q.qc_stage == "FINAL_QC" for q in qcs)
+            is_flagged = any(q.is_flagged for q in qcs)
+            latest_decision = qcs[-1].decision if qcs else None
+
+            if not has_init and e.status not in ("QC_ON_HOLD", "QC_REJECTED"):
+                needed = "INITIAL_QC"
+            elif e.id in unloaded_ids and not has_final and e.status not in ("QC_ON_HOLD", "QC_REJECTED"):
+                needed = "FINAL_QC"
+            elif has_init and has_final:
+                needed = "COMPLETED"
+            else:
+                needed = "AWAITING_UNLOADING"
+
+            if stage_norm == "INITIAL_PENDING" and needed != "INITIAL_QC":
+                continue
+            if stage_norm == "FINAL_PENDING" and needed != "FINAL_QC":
+                continue
+            if stage_norm == "COMPLETED" and not (has_init or has_final):
+                continue
+            if stage_norm == "FLAGGED" and not is_flagged:
+                continue
+
+            filtered.append(
+                CheckerQueueItemOut(
+                    inward_id=e.id,
+                    gate_token=e.gate_token,
+                    vehicle_number=e.vehicle_number,
+                    driver_name=e.driver_name,
+                    material_type=e.material_type,
+                    procurement_channel=e.procurement_channel,
+                    mandi_name=e.mandi_name,
+                    entry_status=e.status,
+                    has_initial_qc=has_init,
+                    has_final_qc=has_final,
+                    qc_stage_needed=needed,
+                    is_flagged=is_flagged,
+                    latest_decision=latest_decision,
+                    arrival_date_time=e.arrival_date_time,
+                )
+            )
+
+        total = len(filtered)
+        sliced = filtered[max(0, skip) : max(0, skip) + max(1, limit)]
+        return CheckerQueueListResponse(total=total, items=sliced)
+
+    def list_checker_history(
+        self,
+        db: Session,
+        inspector_id: int | None = None,
+        skip: int = 0,
+        limit: int = 50,
+    ) -> tuple[list[QualityCheckOut], int]:
+        query = db.query(InwardQualityCheck).filter(InwardQualityCheck.is_deleted.is_(False))
+        if inspector_id is not None:
+            query = query.filter(InwardQualityCheck.inspector_id == inspector_id)
+        total = query.count()
+        rows = (
+            query.order_by(desc(InwardQualityCheck.inspected_at))
+            .offset(max(0, skip))
+            .limit(max(1, limit))
+            .all()
+        )
+        return [self.format_qc_out(r) for r in rows], total
+
+    def list_qc_standards(self, db: Session) -> list[QCStandardOut]:
+        self.get_effective_qc_standard(db, "DEFAULT")
+        rows = (
+            db.query(InwardQCStandard)
+            .filter(InwardQCStandard.is_deleted.is_(False))
+            .order_by(InwardQCStandard.material_type.asc())
+            .all()
+        )
+        return [
+            QCStandardOut(
+                id=s.id,
+                material_type=s.material_type,
+                max_moisture_percent=s.max_moisture_percent,
+                min_product_ratio_percent=s.min_product_ratio_percent,
+                max_bata_kg=s.max_bata_kg,
+                is_active=s.is_active,
+                updated_at=s.updated_at,
+                updated_by_name=s.updated_by.full_name if s.updated_by else None,
+            )
+            for s in rows
+        ]
+
+    def upsert_qc_standard(
+        self, db: Session, data: QCStandardUpsertRequest, user_id: int
+    ) -> QCStandardOut:
+        mat = data.material_type.strip()
+        std = (
+            db.query(InwardQCStandard)
+            .filter(
+                func.lower(InwardQCStandard.material_type) == mat.lower(),
+                InwardQCStandard.is_deleted.is_(False),
+            )
+            .first()
+        )
+        if std:
+            std.material_type = mat
+            std.max_moisture_percent = data.max_moisture_percent
+            std.min_product_ratio_percent = data.min_product_ratio_percent
+            std.max_bata_kg = data.max_bata_kg
+            std.is_active = data.is_active
+            std.updated_by_id = user_id
+        else:
+            std = InwardQCStandard(
+                material_type=mat,
+                max_moisture_percent=data.max_moisture_percent,
+                min_product_ratio_percent=data.min_product_ratio_percent,
+                max_bata_kg=data.max_bata_kg,
+                is_active=data.is_active,
+                updated_by_id=user_id,
+            )
+            db.add(std)
+        db.commit()
+        db.refresh(std)
+        return QCStandardOut(
+            id=std.id,
+            material_type=std.material_type,
+            max_moisture_percent=std.max_moisture_percent,
+            min_product_ratio_percent=std.min_product_ratio_percent,
+            max_bata_kg=std.max_bata_kg,
+            is_active=std.is_active,
+            updated_at=std.updated_at,
+            updated_by_name=std.updated_by.full_name if std.updated_by else None,
+        )
+
+    def get_admin_qc_analytics(
+        self, db: Session, target_date: date | None = None
+    ) -> AdminQCAnalyticsOut:
+        _, day_start, day_end = self._date_range_utc(target_date)
+        rows = (
+            db.query(InwardQualityCheck)
+            .filter(InwardQualityCheck.is_deleted.is_(False))
+            .all()
+        )
+        total = len(rows)
+        today_count = sum(1 for r in rows if r.inspected_at and day_start <= r.inspected_at.replace(tzinfo=timezone.utc if r.inspected_at.tzinfo is None else r.inspected_at.tzinfo) <= day_end)
+        flagged = sum(1 for r in rows if r.is_flagged)
+        pending_review = sum(1 for r in rows if r.admin_review_status == "PENDING_ADMIN_REVIEW")
+        on_hold = sum(1 for r in rows if r.decision == "ON_HOLD")
+        rejected = sum(1 for r in rows if r.decision == "REJECTED")
+
+        if total > 0:
+            avg_m = round(sum((r.moisture_percent for r in rows), Decimal("0.00")) / Decimal(total), 2)
+            avg_r = round(sum((r.product_ratio_percent for r in rows), Decimal("0.00")) / Decimal(total), 2)
+            tot_b = round(sum((r.bata_kg for r in rows), Decimal("0.00")), 2)
+        else:
+            avg_m = avg_r = tot_b = Decimal("0.00")
+
+        by_inspector: dict[int, list[InwardQualityCheck]] = {}
+        by_mandi: dict[str, list[InwardQualityCheck]] = {}
+        for r in rows:
+            by_inspector.setdefault(r.inspector_id, []).append(r)
+            mandi = (r.gate_inward_entry.mandi_name if r.gate_inward_entry and r.gate_inward_entry.mandi_name else "Unspecified / Private")
+            by_mandi.setdefault(mandi, []).append(r)
+
+        inspector_items = []
+        for insp_id, grp in by_inspector.items():
+            cnt = len(grp)
+            name = grp[0].inspector.full_name if grp[0].inspector else f"User #{insp_id}"
+            inspector_items.append(
+                InspectorAnalyticsItem(
+                    inspector_id=insp_id,
+                    inspector_name=name,
+                    total_checks=cnt,
+                    avg_moisture_percent=round(sum((x.moisture_percent for x in grp), Decimal("0.00")) / Decimal(cnt), 2),
+                    avg_ratio_percent=round(sum((x.product_ratio_percent for x in grp), Decimal("0.00")) / Decimal(cnt), 2),
+                    total_bata_kg=round(sum((x.bata_kg for x in grp), Decimal("0.00")), 2),
+                    flagged_count=sum(1 for x in grp if x.is_flagged),
+                )
+            )
+
+        mandi_items = []
+        for mandi_name, grp in by_mandi.items():
+            cnt = len(grp)
+            mandi_items.append(
+                MandiQCAnalyticsItem(
+                    mandi_name=mandi_name,
+                    total_checks=cnt,
+                    avg_moisture_percent=round(sum((x.moisture_percent for x in grp), Decimal("0.00")) / Decimal(cnt), 2),
+                    avg_ratio_percent=round(sum((x.product_ratio_percent for x in grp), Decimal("0.00")) / Decimal(cnt), 2),
+                    total_bata_kg=round(sum((x.bata_kg for x in grp), Decimal("0.00")), 2),
+                    flagged_count=sum(1 for x in grp if x.is_flagged),
+                )
+            )
+
+        return AdminQCAnalyticsOut(
+            total_checks=total,
+            today_checks=today_count,
+            flagged_count=flagged,
+            pending_admin_review_count=pending_review,
+            on_hold_count=on_hold,
+            rejected_count=rejected,
+            overall_avg_moisture=avg_m,
+            overall_avg_ratio=avg_r,
+            overall_total_bata_kg=tot_b,
+            inspector_breakdown=inspector_items,
+            mandi_breakdown=mandi_items,
+        )
+
+    def list_flagged_qc_records(
+        self,
+        db: Session,
+        review_status: str | None = None,
+        skip: int = 0,
+        limit: int = 50,
+    ) -> tuple[list[QualityCheckOut], int]:
+        query = db.query(InwardQualityCheck).filter(
+            InwardQualityCheck.is_deleted.is_(False),
+            or_(
+                InwardQualityCheck.is_flagged.is_(True),
+                InwardQualityCheck.decision != "APPROVED",
+            ),
+        )
+        if review_status:
+            query = query.filter(InwardQualityCheck.admin_review_status == review_status.strip().upper())
+        total = query.count()
+        rows = (
+            query.order_by(desc(InwardQualityCheck.inspected_at))
+            .offset(max(0, skip))
+            .limit(max(1, limit))
+            .all()
+        )
+        return [self.format_qc_out(r) for r in rows], total
+
+    def admin_review_qc(
+        self, db: Session, qc_id: int, data: AdminQCReviewRequest, admin_user_id: int
+    ) -> InwardQualityCheck:
+        qc_rec = (
+            db.query(InwardQualityCheck)
+            .filter(InwardQualityCheck.id == qc_id, InwardQualityCheck.is_deleted.is_(False))
+            .first()
+        )
+        if not qc_rec:
+            raise LookupError(f"Quality check #{qc_id} not found.")
+
+        old_status = qc_rec.admin_review_status
+        qc_rec.admin_review_status = data.action
+        qc_rec.admin_reviewed_by_id = admin_user_id
+        qc_rec.admin_reviewed_at = datetime.now(timezone.utc)
+        qc_rec.admin_review_notes = data.notes
+
+        entry = qc_rec.gate_inward_entry
+        if data.action == "ADMIN_APPROVED":
+            qc_rec.decision = "APPROVED"
+            if entry and entry.status in ("QC_ON_HOLD", "QC_REJECTED"):
+                entry.status = "TIER2_QC_DONE" if qc_rec.qc_stage == "FINAL_QC" else "TIER1_QC_DONE"
+        elif data.action == "RECHECK_REQUESTED":
+            qc_rec.decision = "ON_HOLD"
+            if entry:
+                entry.status = "QC_ON_HOLD"
+        elif data.action == "REJECTED":
+            qc_rec.decision = "REJECTED"
+            if entry:
+                entry.status = "QC_REJECTED"
+
+        self._log_qc_audit(db, qc_rec, admin_user_id, "ADMIN_REVIEW", "admin_review_status", old_status, data.action, data.notes)
+        db.commit()
+        db.refresh(qc_rec)
+        return qc_rec
+
+    def admin_override_qc(
+        self, db: Session, qc_id: int, data: AdminQCOverrideRequest, admin_user_id: int
+    ) -> InwardQualityCheck:
+        qc_rec = (
+            db.query(InwardQualityCheck)
+            .filter(InwardQualityCheck.id == qc_id, InwardQualityCheck.is_deleted.is_(False))
+            .first()
+        )
+        if not qc_rec:
+            raise LookupError(f"Quality check #{qc_id} not found.")
+
+        for field in ("moisture_percent", "product_ratio_percent", "bata_kg", "decision", "remarks"):
+            new_val = getattr(data, field)
+            if new_val is not None:
+                old_val = getattr(qc_rec, field)
+                if old_val != new_val:
+                    self._log_qc_audit(db, qc_rec, admin_user_id, "ADMIN_OVERRIDE", field, old_val, new_val, data.reason)
+                    setattr(qc_rec, field, new_val)
+
+        qc_rec.admin_review_status = "ADMIN_APPROVED" if qc_rec.decision == "APPROVED" else qc_rec.admin_review_status
+        qc_rec.admin_reviewed_by_id = admin_user_id
+        qc_rec.admin_reviewed_at = datetime.now(timezone.utc)
+        qc_rec.admin_review_notes = data.reason
+
+        entry = qc_rec.gate_inward_entry
+        if entry:
+            self._sync_material_invoice_if_exists(db, entry)
+
+        db.commit()
+        db.refresh(qc_rec)
+        return qc_rec
+
+    def list_qc_audit_logs(
+        self, db: Session, qc_id: int | None = None, skip: int = 0, limit: int = 50
+    ) -> list[QCAuditLogOut]:
+        query = db.query(InwardQCAuditLog)
+        if qc_id is not None:
+            query = query.filter(InwardQCAuditLog.qc_id == qc_id)
+        rows = (
+            query.order_by(desc(InwardQCAuditLog.created_at))
+            .offset(max(0, skip))
+            .limit(max(1, limit))
+            .all()
+        )
+        return [
+            QCAuditLogOut(
+                id=r.id,
+                qc_id=r.qc_id,
+                inward_id=r.inward_id,
+                action=r.action,
+                field_name=r.field_name,
+                old_value=r.old_value,
+                new_value=r.new_value,
+                reason=r.reason,
+                modified_by_name=r.modified_by.full_name if r.modified_by else None,
+                created_at=r.created_at,
+            )
+            for r in rows
+        ]
 
 
 inward_service = InwardWorkflowService()
