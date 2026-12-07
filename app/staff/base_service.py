@@ -8,10 +8,17 @@ from sqlalchemy.orm import Session
 
 from app.auth.models import Role, User
 from app.core.security import hash_password, verify_password
-from app.core.uploads import delete_file, save_image
+from app.core.uploads import (
+    delete_cloudinary_image,
+    delete_file,
+    upload_base64_image_to_cloudinary,
+    upload_image_to_cloudinary,
+)
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-MOBILE_RE = re.compile(r"^[6-9]\d{9}$")  
+MOBILE_RE = re.compile(r"^[6-9]\d{9}$")
+IFSC_RE = re.compile(r"^[A-Z]{4}0[A-Z0-9]{6}$")
+ACCOUNT_NO_RE = re.compile(r"^[A-Za-z0-9]{6,30}$")
 
 
 def clean_optional(value: str | None) -> str | None:
@@ -19,6 +26,34 @@ def clean_optional(value: str | None) -> str | None:
         return None
     value = value.strip()
     return value or None
+
+
+def resolve_media_url(value: str | None) -> str | None:
+    if not value:
+        return None
+    if value.startswith(("http://", "https://")):
+        return value
+    return f"/media/{value}"
+
+
+def _upload_staff_asset(asset: UploadFile | str | None, folder: str) -> str | None:
+    if asset is None:
+        return None
+    if isinstance(asset, str):
+        cleaned = asset.strip()
+        return upload_base64_image_to_cloudinary(cleaned, folder=folder) if cleaned else None
+    if not getattr(asset, "filename", None):
+        return None
+    return upload_image_to_cloudinary(asset, folder=folder)
+
+
+def _delete_staff_asset(value: str | None) -> None:
+    if not value:
+        return
+    if value.startswith(("http://", "https://")):
+        delete_cloudinary_image(value)
+    else:
+        delete_file(value)
 
 
 def profile_fields(profile) -> dict:
@@ -29,10 +64,61 @@ def profile_fields(profile) -> dict:
         "email": user.email,
         "mobile": profile.mobile,
         "address": profile.address,
-        "profile_pic_url": f"/media/{profile.profile_pic}" if profile.profile_pic else None,
+        "profile_pic_url": resolve_media_url(getattr(profile, "profile_pic", None)),
+        "aadhar_image_url": resolve_media_url(getattr(profile, "aadhar_image", None)),
+        "pan_card_image_url": resolve_media_url(getattr(profile, "pan_card_image", None)),
+        "bank_name": getattr(profile, "bank_name", None),
+        "account_number": getattr(profile, "account_number", None),
+        "ifsc_code": getattr(profile, "ifsc_code", None),
         "role": user.role.name,
         "is_active": user.is_active,
     }
+
+
+def _valid_bank_name(value: str) -> str:
+    value = value.strip()
+    if not 2 <= len(value) <= 150:
+        raise ValueError("Bank name must be between 2 and 150 characters")
+    return value
+
+
+def _valid_account_number(value: str) -> str:
+    value = value.strip().replace(" ", "")
+    if not ACCOUNT_NO_RE.match(value):
+        raise ValueError("Account number must be 6 to 30 alphanumeric characters")
+    return value
+
+
+def _valid_ifsc(value: str) -> str:
+    value = value.strip().upper()
+    if not IFSC_RE.match(value):
+        raise ValueError("IFSC code must be 11 characters (e.g. SBIN0001234)")
+    return value
+
+
+def _validate_dept_designation(
+    db: Session,
+    department_id: int | None,
+    designation_id: int | None,
+) -> None:
+    from app.staff.hr.models import Department, Designation
+
+    if department_id is not None:
+        dept = (
+            db.query(Department)
+            .filter(Department.id == department_id, Department.is_deleted.is_(False), Department.is_active.is_(True))
+            .first()
+        )
+        if not dept:
+            raise ValueError(f"Department #{department_id} not found or inactive")
+    if designation_id is not None:
+        desg = (
+            db.query(Designation)
+            .filter(Designation.id == designation_id, Designation.is_deleted.is_(False), Designation.is_active.is_(True))
+            .first()
+        )
+        if not desg:
+            raise ValueError(f"Designation #{designation_id} not found or inactive")
 
 
 def _valid_name(value: str) -> str:
@@ -94,7 +180,14 @@ class StaffService:
         address: str,
         email: str | None = None,
         password: str | None = None,
-        profile_pic: UploadFile | None = None,
+        profile_pic: UploadFile | str | None = None,
+        aadhar_image: UploadFile | str | None = None,
+        pan_card_image: UploadFile | str | None = None,
+        bank_name: str | None = None,
+        account_number: str | None = None,
+        ifsc_code: str | None = None,
+        department_id: int | None = None,
+        designation_id: int | None = None,
         created_by: int,
     ):
         name = _valid_name(name)
@@ -104,6 +197,11 @@ class StaffService:
             email = _valid_email(email)
         else:
             email = None
+
+        clean_bank = _valid_bank_name(bank_name) if clean_optional(bank_name) else None
+        clean_acc = _valid_account_number(account_number) if clean_optional(account_number) else None
+        clean_ifsc = _valid_ifsc(ifsc_code) if clean_optional(ifsc_code) else None
+        _validate_dept_designation(db, department_id, designation_id)
 
         if password:
             password = _valid_password(password)
@@ -121,7 +219,11 @@ class StaffService:
         if db.query(M).filter(M.mobile == mobile, M.is_deleted.is_(False)).first():
             raise ValueError("This mobile number already exists")
 
-        pic_path = save_image(profile_pic, "profile_pics") if profile_pic else None
+        pic_url = _upload_staff_asset(profile_pic, folder="kognos_crm/staff_profiles")
+        aadhar_url = _upload_staff_asset(aadhar_image, folder="kognos_crm/staff_kyc")
+        pan_url = _upload_staff_asset(pan_card_image, folder="kognos_crm/staff_kyc")
+        uploaded_assets = [u for u in (pic_url, aadhar_url, pan_url) if u]
+
         try:
             user = User(
                 username=f"{self.username_prefix}_{uuid.uuid4().hex[:10]}",
@@ -140,7 +242,14 @@ class StaffService:
                 user_id=user.id,
                 mobile=mobile,
                 address=address,
-                profile_pic=pic_path,
+                profile_pic=pic_url,
+                aadhar_image=aadhar_url,
+                pan_card_image=pan_url,
+                bank_name=clean_bank,
+                account_number=clean_acc,
+                ifsc_code=clean_ifsc,
+                department_id=department_id,
+                designation_id=designation_id,
                 otp="123456",
                 created_by=created_by,
             )
@@ -149,13 +258,13 @@ class StaffService:
             db.refresh(profile)
         except IntegrityError:
             db.rollback()
-            if pic_path:
-                delete_file(pic_path)
+            for u in uploaded_assets:
+                _delete_staff_asset(u)
             raise ValueError("This email or mobile number already exists")
         except Exception:
             db.rollback()
-            if pic_path:
-                delete_file(pic_path)
+            for u in uploaded_assets:
+                _delete_staff_asset(u)
             raise
         return profile
 
@@ -230,12 +339,37 @@ class StaffService:
         mobile: str | None,
         address: str | None,
         password: str | None,
-        profile_pic: UploadFile | None,
+        profile_pic: UploadFile | str | None,
+        aadhar_image: UploadFile | str | None = None,
+        pan_card_image: UploadFile | str | None = None,
+        bank_name: str | None = None,
+        account_number: str | None = None,
+        ifsc_code: str | None = None,
+        department_id: int | None = None,
+        designation_id: int | None = None,
         updated_by: int,
     ):
-        if all(v is None for v in (name, email, mobile, address, password, profile_pic)):
+        if all(
+            v is None
+            for v in (
+                name,
+                email,
+                mobile,
+                address,
+                password,
+                profile_pic,
+                aadhar_image,
+                pan_card_image,
+                bank_name,
+                account_number,
+                ifsc_code,
+                department_id,
+                designation_id,
+            )
+        ):
             raise ValueError("No fields provided to update")
 
+        _validate_dept_designation(db, department_id, designation_id)
         profile = self.get(db, user_id)
         user = profile.user
 
@@ -256,12 +390,43 @@ class StaffService:
         if password is not None:
             user.password_hash = hash_password(_valid_password(password))
             user.must_change_password = True  # Reset by owner, user must change password
+        if bank_name is not None:
+            profile.bank_name = _valid_bank_name(bank_name)
+        if account_number is not None:
+            profile.account_number = _valid_account_number(account_number)
+        if ifsc_code is not None:
+            profile.ifsc_code = _valid_ifsc(ifsc_code)
+        if department_id is not None:
+            profile.department_id = department_id
+        if designation_id is not None:
+            profile.designation_id = designation_id
 
-        old_pic = profile.profile_pic
-        new_pic = None
+        old_assets: list[str] = []
+        new_assets: list[str] = []
+
         if profile_pic is not None:
-            new_pic = save_image(profile_pic, "profile_pics")
-            profile.profile_pic = new_pic
+            new_pic = _upload_staff_asset(profile_pic, folder="kognos_crm/staff_profiles")
+            if new_pic:
+                if profile.profile_pic:
+                    old_assets.append(profile.profile_pic)
+                new_assets.append(new_pic)
+                profile.profile_pic = new_pic
+
+        if aadhar_image is not None:
+            new_aadhar = _upload_staff_asset(aadhar_image, folder="kognos_crm/staff_kyc")
+            if new_aadhar:
+                if profile.aadhar_image:
+                    old_assets.append(profile.aadhar_image)
+                new_assets.append(new_aadhar)
+                profile.aadhar_image = new_aadhar
+
+        if pan_card_image is not None:
+            new_pan = _upload_staff_asset(pan_card_image, folder="kognos_crm/staff_kyc")
+            if new_pan:
+                if profile.pan_card_image:
+                    old_assets.append(profile.pan_card_image)
+                new_assets.append(new_pan)
+                profile.pan_card_image = new_pan
 
         user.updated_by = updated_by
         profile.updated_by = updated_by
@@ -269,17 +434,17 @@ class StaffService:
             db.commit()
         except IntegrityError:
             db.rollback()
-            if new_pic:
-                delete_file(new_pic)
+            for asset in new_assets:
+                _delete_staff_asset(asset)
             raise ValueError("This email already exists")
         except Exception:
             db.rollback()
-            if new_pic:
-                delete_file(new_pic)
+            for asset in new_assets:
+                _delete_staff_asset(asset)
             raise
 
-        if new_pic and old_pic:
-            delete_file(old_pic)  # delete old photo as it is no longer needed
+        for old_asset in old_assets:
+            _delete_staff_asset(old_asset)
         db.refresh(profile)
         return profile
 

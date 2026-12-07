@@ -182,6 +182,32 @@ class ShiftAssignmentRequest(BaseModel):
     effective_to: Optional[date] = None
 
 
+class ShiftUpdateRequest(BaseModel):
+    name: Optional[str] = None
+    start_time: Optional[str] = Field(default=None, description="HH:MM e.g. '06:00'")
+    end_time: Optional[str] = Field(default=None, description="HH:MM e.g. '14:00'")
+    is_overnight: Optional[bool] = None
+    grace_period_minutes: Optional[int] = Field(default=None, ge=0, le=120)
+    break_duration_minutes: Optional[int] = Field(default=None, ge=0, le=180)
+    full_day_minimum_minutes: Optional[int] = Field(default=None, ge=60, le=1440)
+    half_day_minimum_minutes: Optional[int] = Field(default=None, ge=30, le=720)
+    is_active: Optional[bool] = None
+
+
+class ShiftAssignmentOut(BaseModel):
+    id: int
+    user_id: int
+    user_name: str
+    user_role: str
+    shift_id: int
+    shift_name: str
+    shift_code: str
+    shift_timings: str
+    effective_from: date
+    effective_to: Optional[date] = None
+    assigned_by_name: Optional[str] = None
+
+
 class QRLocationCreateRequest(BaseModel):
     location_code: str = Field(description="Code e.g. 'GATE_QR_001'")
     location_name: str = Field(description="Name e.g. 'Main Gate Security Booth'")

@@ -8,11 +8,18 @@ from app.staff.base_schemas import StaffStatusRequest
 from app.staff.base_service import clean_optional, profile_fields
 from app.staff.hr.models import HRProfile
 from app.staff.hr.schemas import (
+    DepartmentCreate,
+    DepartmentOut,
+    DepartmentUpdate,
+    DesignationCreate,
+    DesignationOut,
+    DesignationUpdate,
     HRProfileOut,
     HRStatusRequest,
     MasterStaffListItem,
     StaffHireCreate,
     StaffHireOut,
+    StaffMappingUpdate,
     StaffUpdateJson,
     UniversalStaffDetailOut,
     UniversalStaffStatusOut,
@@ -46,16 +53,27 @@ def hire_employee(
     address: str = Form(...),
     email: str | None = Form(default=None),
     password: str | None = Form(default=None),
+    bank_name: str | None = Form(default=None),
+    account_number: str | None = Form(default=None),
+    ifsc_code: str | None = Form(default=None),
+    department_id: int | None = Form(default=None),
+    designation_id: int | None = Form(default=None),
     profile_pic: UploadFile | None = File(default=None),
+    aadhar_image: UploadFile | None = File(default=None),
+    pan_card_image: UploadFile | None = File(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles("owner", "admin", "hr")),
 ):
     """
     Centralized hiring endpoint for HR/Owner/Admin (Multipart Form).
-    Auto-provisions user account and role profile.
+    Auto-provisions user account, role profile, KYC images (Cloudinary), and bank details.
     """
     if profile_pic is not None and not profile_pic.filename:
         profile_pic = None
+    if aadhar_image is not None and not aadhar_image.filename:
+        aadhar_image = None
+    if pan_card_image is not None and not pan_card_image.filename:
+        pan_card_image = None
     data = StaffHireCreate(
         role=role,
         name=name,
@@ -63,9 +81,21 @@ def hire_employee(
         address=address,
         email=clean_optional(email),
         password=clean_optional(password),
+        bank_name=clean_optional(bank_name),
+        account_number=clean_optional(account_number),
+        ifsc_code=clean_optional(ifsc_code),
+        department_id=department_id if isinstance(department_id, int) else None,
+        designation_id=designation_id if isinstance(designation_id, int) else None,
     )
     try:
-        return hr_management_service.hire_staff(db, data, profile_pic, current_user.id)
+        return hr_management_service.hire_staff(
+            db,
+            data,
+            profile_pic,
+            current_user.id,
+            aadhar_image=aadhar_image,
+            pan_card_image=pan_card_image,
+        )
     except ValueError as e:
         raise _bad_request(e)
 
@@ -90,6 +120,8 @@ def list_all_employees(
     role: str | None = Query(default=None, description="Filter by role name e.g. weighbridge, gate_guard, supervisor"),
     is_active: bool | None = Query(default=None, description="Filter by active status"),
     search: str | None = Query(default=None, description="Search by name, mobile, email, username"),
+    department_id: int | None = Query(default=None, description="Filter by Department ID"),
+    designation_id: int | None = Query(default=None, description="Filter by Designation ID"),
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=100, ge=1, le=200),
     db: Session = Depends(get_db),
@@ -99,9 +131,115 @@ def list_all_employees(
     Master list of all staff across all departments for HR management.
     """
     items, total = hr_management_service.list_all_staff(
-        db, role_filter=role, status_filter=is_active, search=search, skip=skip, limit=limit
+        db,
+        role_filter=role,
+        status_filter=is_active,
+        search=search,
+        department_id=department_id,
+        designation_id=designation_id,
+        skip=skip,
+        limit=limit,
     )
     return {"total": total, "items": items}
+
+
+# ---------- Department Master CRUD (HR, Admin, Owner) ----------
+@router.get("/departments", response_model=list[DepartmentOut])
+def list_departments(
+    active_only: bool = Query(default=False),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("owner", "admin", "hr")),
+):
+    return hr_management_service.list_departments(db, active_only=active_only)
+
+
+@router.post("/departments", response_model=DepartmentOut, status_code=status.HTTP_201_CREATED)
+def create_department(
+    data: DepartmentCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("owner", "admin", "hr")),
+):
+    try:
+        return hr_management_service.create_department(db, data, current_user.id)
+    except ValueError as e:
+        raise _bad_request(e)
+
+
+@router.patch("/departments/{dept_id}", response_model=DepartmentOut)
+def update_department(
+    dept_id: int,
+    data: DepartmentUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("owner", "admin", "hr")),
+):
+    try:
+        return hr_management_service.update_department(db, dept_id, data, current_user.id)
+    except LookupError as e:
+        raise _not_found(e)
+    except ValueError as e:
+        raise _bad_request(e)
+
+
+@router.delete("/departments/{dept_id}")
+def delete_department(
+    dept_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("owner", "admin", "hr")),
+):
+    try:
+        return hr_management_service.delete_department(db, dept_id, current_user.id)
+    except LookupError as e:
+        raise _not_found(e)
+
+
+# ---------- Designation Master CRUD (HR, Admin, Owner) ----------
+@router.get("/designations", response_model=list[DesignationOut])
+def list_designations(
+    department_id: int | None = Query(default=None, description="Optional filter by Department ID"),
+    active_only: bool = Query(default=False),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("owner", "admin", "hr")),
+):
+    return hr_management_service.list_designations(db, department_id=department_id, active_only=active_only)
+
+
+@router.post("/designations", response_model=DesignationOut, status_code=status.HTTP_201_CREATED)
+def create_designation(
+    data: DesignationCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("owner", "admin", "hr")),
+):
+    try:
+        return hr_management_service.create_designation(db, data, current_user.id)
+    except ValueError as e:
+        raise _bad_request(e)
+
+
+@router.patch("/designations/{desg_id}", response_model=DesignationOut)
+def update_designation(
+    desg_id: int,
+    data: DesignationUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("owner", "admin", "hr")),
+):
+    try:
+        return hr_management_service.update_designation(db, desg_id, data, current_user.id)
+    except LookupError as e:
+        raise _not_found(e)
+    except ValueError as e:
+        raise _bad_request(e)
+
+
+@router.delete("/designations/{desg_id}")
+def delete_designation(
+    desg_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("owner", "admin", "hr")),
+):
+    try:
+        return hr_management_service.delete_designation(db, desg_id, current_user.id)
+    except LookupError as e:
+        raise _not_found(e)
 
 
 @router.patch("/status/{user_id}", response_model=UniversalStaffStatusOut)
@@ -203,7 +341,7 @@ def update_staff_json(
 ):
     """
     Universal Update Staff (JSON payload).
-    Updates name, mobile, email, address, or password for any staff member across all roles.
+    Updates name, mobile, email, address, password, KYC images (Cloudinary), or bank details.
     """
     try:
         return hr_management_service.update_staff(
@@ -215,7 +353,14 @@ def update_staff_json(
             mobile=data.mobile,
             address=data.address,
             password=data.password,
-            profile_pic=None,
+            profile_pic=clean_optional(data.profile_pic),
+            aadhar_image=clean_optional(data.aadhar_image),
+            pan_card_image=clean_optional(data.pan_card_image),
+            bank_name=data.bank_name,
+            account_number=data.account_number,
+            ifsc_code=data.ifsc_code,
+            department_id=data.department_id,
+            designation_id=data.designation_id,
         )
     except LookupError as e:
         raise _not_found(e)
@@ -241,15 +386,26 @@ def update_staff_form(
     mobile: str | None = Form(default=None),
     address: str | None = Form(default=None),
     password: str | None = Form(default=None),
+    bank_name: str | None = Form(default=None),
+    account_number: str | None = Form(default=None),
+    ifsc_code: str | None = Form(default=None),
+    department_id: int | None = Form(default=None),
+    designation_id: int | None = Form(default=None),
     profile_pic: UploadFile | None = File(default=None),
+    aadhar_image: UploadFile | None = File(default=None),
+    pan_card_image: UploadFile | None = File(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles("owner", "admin", "hr")),
 ):
     """
-    Universal Update Staff (Multipart Form with optional profile photo).
+    Universal Update Staff (Multipart Form with optional profile, Aadhar, PAN photos & bank details).
     """
     if profile_pic is not None and not profile_pic.filename:
         profile_pic = None
+    if aadhar_image is not None and not aadhar_image.filename:
+        aadhar_image = None
+    if pan_card_image is not None and not pan_card_image.filename:
+        pan_card_image = None
     try:
         return hr_management_service.update_staff(
             db,
@@ -261,6 +417,37 @@ def update_staff_form(
             address=address,
             password=password,
             profile_pic=profile_pic,
+            aadhar_image=aadhar_image,
+            pan_card_image=pan_card_image,
+            bank_name=bank_name,
+            account_number=account_number,
+            ifsc_code=ifsc_code,
+            department_id=department_id if isinstance(department_id, int) else None,
+            designation_id=designation_id if isinstance(designation_id, int) else None,
+        )
+    except LookupError as e:
+        raise _not_found(e)
+    except ValueError as e:
+        raise _bad_request(e)
+
+
+@router.patch("/{user_id}/mapping", response_model=UniversalStaffDetailOut)
+def map_staff_department_designation(
+    user_id: int,
+    data: StaffMappingUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("owner", "admin", "hr")),
+):
+    """
+    Quickly assign/update Department and Designation for any staff member.
+    """
+    try:
+        return hr_management_service.update_staff(
+            db,
+            user_id,
+            current_user,
+            department_id=data.department_id,
+            designation_id=data.designation_id,
         )
     except LookupError as e:
         raise _not_found(e)

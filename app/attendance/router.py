@@ -1,5 +1,5 @@
 import json
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
@@ -24,9 +24,11 @@ from app.attendance.schemas import (
     PunchOutRequest,
     QRLocationCreateRequest,
     QRLocationOut,
+    ShiftAssignmentOut,
     ShiftAssignmentRequest,
     ShiftCreateRequest,
     ShiftOut,
+    ShiftUpdateRequest,
     StatementGenerateRequest,
     StatementItemOut,
     TodayDutyStatusOut,
@@ -406,9 +408,116 @@ def create_shift(
     )
 
 
+@router.patch(
+    "/hr/shifts/{shift_id}",
+    response_model=ShiftOut,
+    summary="Edit an Existing Shift (HR & Admin)",
+)
+def update_shift(
+    shift_id: int,
+    payload: ShiftUpdateRequest,
+    current_user: User = Depends(require_roles("owner", "admin", "hr")),
+    db: Session = Depends(get_db),
+):
+    shift = db.query(AttendanceShift).filter(
+        AttendanceShift.id == shift_id,
+        AttendanceShift.is_deleted.is_(False),
+    ).first()
+    if not shift:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Shift not found")
+
+    if payload.name is not None:
+        shift.name = payload.name.strip()
+    if payload.start_time is not None:
+        try:
+            h1, m1 = map(int, payload.start_time.split(":")[:2])
+            shift.start_time = time(h1, m1)
+        except Exception:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid start_time format. Use HH:MM")
+    if payload.end_time is not None:
+        try:
+            h2, m2 = map(int, payload.end_time.split(":")[:2])
+            shift.end_time = time(h2, m2)
+        except Exception:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid end_time format. Use HH:MM")
+
+    if payload.is_overnight is not None:
+        shift.is_overnight = payload.is_overnight
+    elif payload.start_time is not None or payload.end_time is not None:
+        shift.is_overnight = shift.end_time <= shift.start_time
+
+    for field in (
+        "grace_period_minutes",
+        "break_duration_minutes",
+        "full_day_minimum_minutes",
+        "half_day_minimum_minutes",
+        "is_active",
+    ):
+        val = getattr(payload, field)
+        if val is not None:
+            setattr(shift, field, val)
+
+    db.commit()
+    db.refresh(shift)
+    return ShiftOut(
+        id=shift.id,
+        name=shift.name,
+        code=shift.code,
+        start_time=shift.start_time.strftime("%H:%M"),
+        end_time=shift.end_time.strftime("%H:%M"),
+        is_overnight=shift.is_overnight,
+        grace_period_minutes=shift.grace_period_minutes,
+        break_duration_minutes=shift.break_duration_minutes,
+        full_day_minimum_minutes=shift.full_day_minimum_minutes,
+        half_day_minimum_minutes=shift.half_day_minimum_minutes,
+        is_active=shift.is_active,
+    )
+
+
+@router.get(
+    "/hr/shift-assignments",
+    response_model=List[ShiftAssignmentOut],
+    summary="List Employee Shift Assignments (HR & Admin)",
+)
+def list_shift_assignments(
+    user_id: Optional[int] = Query(default=None),
+    shift_id: Optional[int] = Query(default=None),
+    current_user: User = Depends(require_roles("owner", "admin", "hr")),
+    db: Session = Depends(get_db),
+):
+    q = db.query(AttendanceShiftAssignment).filter(AttendanceShiftAssignment.is_deleted.is_(False))
+    if user_id is not None:
+        q = q.filter(AttendanceShiftAssignment.user_id == user_id)
+    if shift_id is not None:
+        q = q.filter(AttendanceShiftAssignment.shift_id == shift_id)
+    rows = q.order_by(AttendanceShiftAssignment.id.desc()).all()
+    out: list[ShiftAssignmentOut] = []
+    for a in rows:
+        u = a.user
+        s = a.shift
+        if not u or not s:
+            continue
+        out.append(
+            ShiftAssignmentOut(
+                id=a.id,
+                user_id=a.user_id,
+                user_name=u.full_name,
+                user_role=u.role.name if u.role else "staff",
+                shift_id=a.shift_id,
+                shift_name=s.name,
+                shift_code=s.code,
+                shift_timings=f"{s.start_time.strftime('%H:%M')} - {s.end_time.strftime('%H:%M')}",
+                effective_from=a.effective_from,
+                effective_to=a.effective_to,
+                assigned_by_name=a.assigner.full_name if a.assigner else None,
+            )
+        )
+    return out
+
+
 @router.post(
     "/hr/shift-assignments",
-    summary="Assign a Shift to an Employee",
+    summary="Assign a Shift to an Employee (HR & Admin)",
 )
 def assign_shift_to_employee(
     payload: ShiftAssignmentRequest,
@@ -422,6 +531,22 @@ def assign_shift_to_employee(
     if not shift or not shift.is_active:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Shift not found or inactive")
 
+    # Close any previous open-ended assignment so the employee has one clean active shift
+    prev_open = (
+        db.query(AttendanceShiftAssignment)
+        .filter(
+            AttendanceShiftAssignment.user_id == target.id,
+            AttendanceShiftAssignment.is_deleted.is_(False),
+            AttendanceShiftAssignment.effective_to.is_(None),
+        )
+        .all()
+    )
+    for prev in prev_open:
+        if prev.effective_from >= payload.effective_from:
+            prev.is_deleted = True
+        else:
+            prev.effective_to = payload.effective_from - timedelta(days=1)
+
     assignment = AttendanceShiftAssignment(
         user_id=target.id,
         shift_id=shift.id,
@@ -431,10 +556,32 @@ def assign_shift_to_employee(
     )
     db.add(assignment)
     db.commit()
+    db.refresh(assignment)
     return {
         "success": True,
+        "assignment_id": assignment.id,
         "message": f"Assigned shift '{shift.name}' to user '{target.full_name}' effective from {payload.effective_from}",
     }
+
+
+@router.delete(
+    "/hr/shift-assignments/{assignment_id}",
+    summary="Remove Shift Assignment (Reverts Worker to Shift-Free Mode)",
+)
+def delete_shift_assignment(
+    assignment_id: int,
+    current_user: User = Depends(require_roles("owner", "admin", "hr")),
+    db: Session = Depends(get_db),
+):
+    assignment = db.query(AttendanceShiftAssignment).filter(
+        AttendanceShiftAssignment.id == assignment_id,
+        AttendanceShiftAssignment.is_deleted.is_(False),
+    ).first()
+    if not assignment:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Shift assignment not found")
+    assignment.is_deleted = True
+    db.commit()
+    return {"success": True, "message": "Shift assignment removed."}
 
 
 # ---------------- QR Location Management ---------------- #
