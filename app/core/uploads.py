@@ -1,3 +1,5 @@
+import base64
+import binascii
 import hashlib
 import re
 import time
@@ -76,19 +78,20 @@ def _sign_cloudinary_params(params: dict[str, str], api_secret: str) -> str:
     return hashlib.sha1(f"{to_sign}{api_secret}".encode("utf-8")).hexdigest()
 
 
-def upload_image_to_cloudinary(
-    file: UploadFile,
+def _upload_bytes_to_cloudinary(
+    data: bytes,
+    ext: str,
+    content_type: str,
     folder: str | None = None,
     public_id: str | None = None,
 ) -> str:
-    """Validate image upload and store it on Cloudinary, returning the HTTPS secure_url."""
+    """Upload validated image bytes to Cloudinary and return the HTTPS secure_url."""
     if not cloudinary_is_configured():
         raise ValueError(
             "Cloudinary credentials are missing in .env "
             "(CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET)."
         )
 
-    data, ext, content_type = validate_and_read_image(file)
     target_folder = (folder or settings.CLOUDINARY_ATTENDANCE_FOLDER).strip("/")
     asset_id = public_id or uuid.uuid4().hex
     timestamp = str(int(time.time()))
@@ -117,7 +120,7 @@ def upload_image_to_cloudinary(
             timeout=20.0,
         )
     except httpx.HTTPError as exc:
-        raise ValueError(f"Failed to upload selfie to Cloudinary: {exc}") from exc
+        raise ValueError(f"Failed to upload image to Cloudinary: {exc}") from exc
 
     if response.status_code >= 400:
         detail = response.text
@@ -132,6 +135,59 @@ def upload_image_to_cloudinary(
     if not secure_url:
         raise ValueError("Cloudinary upload did not return an image URL.")
     return secure_url
+
+
+def upload_image_to_cloudinary(
+    file: UploadFile,
+    folder: str | None = None,
+    public_id: str | None = None,
+) -> str:
+    """Validate UploadFile image and store it on Cloudinary, returning the HTTPS secure_url."""
+    data, ext, content_type = validate_and_read_image(file)
+    return _upload_bytes_to_cloudinary(data, ext, content_type, folder=folder, public_id=public_id)
+
+
+def upload_base64_image_to_cloudinary(
+    image_data: str,
+    folder: str | None = None,
+    public_id: str | None = None,
+) -> str:
+    """Decode a base64 / data-URI image (or pass through an existing HTTPS URL) to Cloudinary."""
+    raw = (image_data or "").strip()
+    if not raw:
+        raise ValueError("Empty image data provided.")
+    if raw.startswith(("http://", "https://")):
+        return raw
+
+    content_type = None
+    b64_payload = raw
+    if raw.startswith("data:"):
+        header, _, b64_payload = raw.partition(",")
+        mime_match = re.match(r"^data:([^;]+);base64$", header.strip(), flags=re.IGNORECASE)
+        if not mime_match:
+            raise ValueError("Invalid data URI image format. Expected data:image/<type>;base64,...")
+        content_type = mime_match.group(1).lower()
+
+    try:
+        data = base64.b64decode(b64_payload, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise ValueError("Invalid base64 image payload.") from exc
+
+    if len(data) > MAX_IMAGE_BYTES:
+        raise ValueError("Image not more than 2 MB ")
+
+    if content_type is None:
+        # Detect content type from magic bytes when raw base64 is sent without data URI prefix
+        for candidate_ct in ALLOWED_IMAGE_TYPES:
+            if _looks_like_image(data, candidate_ct):
+                content_type = candidate_ct
+                break
+
+    ext = ALLOWED_IMAGE_TYPES.get(content_type or "")
+    if ext is None or not _looks_like_image(data, content_type):
+        raise ValueError("Only JPG, PNG, or WEBP images are allowed")
+
+    return _upload_bytes_to_cloudinary(data, ext, content_type, folder=folder, public_id=public_id)
 
 
 def _extract_cloudinary_public_id(image_url: str) -> str | None:

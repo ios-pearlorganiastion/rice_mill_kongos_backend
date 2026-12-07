@@ -83,16 +83,81 @@ def _format_duration_hms(total_seconds: int) -> str:
     return f"{hours:02d}h {minutes:02d}m {rem_secs:02d}s"
 
 
+OVERNIGHT_GRACE_BUFFER_HOURS = 4
+
+
+def _shift_window_ist(shift: AttendanceShift, shift_date: date) -> tuple[datetime, datetime]:
+    """Returns (shift_start_ist, shift_end_ist) for a given shift_date."""
+    start_dt = datetime.combine(shift_date, shift.start_time, tzinfo=IST)
+    overnight = bool(shift.is_overnight or shift.end_time <= shift.start_time)
+    end_date = shift_date + timedelta(days=1) if overnight else shift_date
+    end_dt = datetime.combine(end_date, shift.end_time, tzinfo=IST)
+    return start_dt, end_dt
+
+
+def _is_overnight_record_still_active(rec: AttendanceRecord, now_ist: datetime) -> bool:
+    """Keep overnight shift sessions (e.g. 22:00-06:00) open past 12 AM until shift end + buffer."""
+    if not rec.shift:
+        return False
+    overnight = bool(rec.shift.is_overnight or rec.shift.end_time <= rec.shift.start_time)
+    if not overnight:
+        return False
+    _, shift_end_ist = _shift_window_ist(rec.shift, rec.attendance_date)
+    return now_ist <= shift_end_ist + timedelta(hours=OVERNIGHT_GRACE_BUFFER_HOURS)
+
+
+def _find_active_open_session(
+    db: Session,
+    user_id: int,
+    cycle_date: date,
+    now_ist: datetime,
+) -> Optional[AttendanceRecord]:
+    """Find user's active ON_DUTY session for today, or yesterday if it is an active overnight shift."""
+    rec = (
+        db.query(AttendanceRecord)
+        .filter(
+            AttendanceRecord.user_id == user_id,
+            AttendanceRecord.attendance_date == cycle_date,
+            AttendanceRecord.status == "ON_DUTY",
+            AttendanceRecord.punch_out_time.is_(None),
+            AttendanceRecord.is_deleted.is_(False),
+        )
+        .order_by(AttendanceRecord.punch_in_time.desc())
+        .first()
+    )
+    if rec:
+        return rec
+
+    prev_rec = (
+        db.query(AttendanceRecord)
+        .filter(
+            AttendanceRecord.user_id == user_id,
+            AttendanceRecord.attendance_date == cycle_date - timedelta(days=1),
+            AttendanceRecord.status == "ON_DUTY",
+            AttendanceRecord.punch_out_time.is_(None),
+            AttendanceRecord.is_deleted.is_(False),
+        )
+        .order_by(AttendanceRecord.punch_in_time.desc())
+        .first()
+    )
+    if prev_rec and _is_overnight_record_still_active(prev_rec, now_ist):
+        return prev_rec
+    return None
+
+
 def close_stale_open_sessions(
     db: Session,
     current_cycle_date: date,
     user_id: Optional[int] = None,
+    now_override: Optional[datetime] = None,
 ) -> int:
     """
     Auto-close any unclosed ON_DUTY sessions from previous days
     (before the current 12:00 AM IST midnight cutoff) so stale punch-ins stop
     counting hours forever and punch_out remains None (displayed as 'N/A').
+    Overnight shift sessions (e.g. 22:00-06:00) remain open past midnight until shift end + buffer.
     """
+    now_ist = _to_ist(now_override)
     query = db.query(AttendanceRecord).filter(
         AttendanceRecord.status == "ON_DUTY",
         AttendanceRecord.punch_out_time.is_(None),
@@ -106,57 +171,62 @@ def close_stale_open_sessions(
     if not stale_records:
         return 0
 
+    closed_count = 0
     for rec in stale_records:
+        if _is_overnight_record_still_active(rec, now_ist):
+            continue
         rec.status = "INCOMPLETE"
         rec.gross_duration_minutes = 0
         rec.net_duration_minutes = 0
         rec.overtime_minutes = 0
         if not rec.manual_reason:
             rec.manual_reason = "Auto-closed at 12:00 AM IST midnight cutoff (no punch-out recorded)"
+        closed_count += 1
 
-    db.commit()
-    return len(stale_records)
+    if closed_count:
+        db.commit()
+    return closed_count
 
 
 def ensure_default_shifts_and_locations(db: Session) -> None:
     """
-    Seeds standard factory shifts and QR locations if none exist.
+    Seeds 3 standard 8-hour factory shifts (Morning, Evening, Night) and QR locations if none exist.
     """
-    # 1. Shifts
+    # 1. Shifts (3 x 8-hour slots covering 24 hours)
     if db.query(AttendanceShift).count() == 0:
         shifts = [
             AttendanceShift(
-                name="Day Shift A",
-                code="DAY_A",
-                start_time=time(8, 0),
-                end_time=time(20, 0),
+                name="Morning Shift (8h)",
+                code="SHIFT_MORNING",
+                start_time=time(6, 0),
+                end_time=time(14, 0),
                 is_overnight=False,
                 grace_period_minutes=15,
-                break_duration_minutes=60,
+                break_duration_minutes=0,
                 full_day_minimum_minutes=480,
                 half_day_minimum_minutes=240,
                 is_active=True,
             ),
             AttendanceShift(
-                name="Night Shift B",
-                code="NIGHT_B",
-                start_time=time(20, 0),
-                end_time=time(8, 0),
+                name="Evening Shift (8h)",
+                code="SHIFT_EVENING",
+                start_time=time(14, 0),
+                end_time=time(22, 0),
+                is_overnight=False,
+                grace_period_minutes=15,
+                break_duration_minutes=0,
+                full_day_minimum_minutes=480,
+                half_day_minimum_minutes=240,
+                is_active=True,
+            ),
+            AttendanceShift(
+                name="Night Shift (8h)",
+                code="SHIFT_NIGHT",
+                start_time=time(22, 0),
+                end_time=time(6, 0),
                 is_overnight=True,
                 grace_period_minutes=15,
-                break_duration_minutes=60,
-                full_day_minimum_minutes=480,
-                half_day_minimum_minutes=240,
-                is_active=True,
-            ),
-            AttendanceShift(
-                name="General Shift",
-                code="GEN",
-                start_time=time(9, 0),
-                end_time=time(18, 0),
-                is_overnight=False,
-                grace_period_minutes=15,
-                break_duration_minutes=60,
+                break_duration_minutes=0,
                 full_day_minimum_minutes=480,
                 half_day_minimum_minutes=240,
                 is_active=True,
@@ -344,21 +414,11 @@ def punch_in(
     now_ist = _to_ist(now_utc)
     cycle_date = get_attendance_cycle_date(now_utc)
 
-    # 1. Auto-close any forgotten ON_DUTY session from previous 12 PM cycles
-    close_stale_open_sessions(db, cycle_date, user_id=user.id)
+    # 1. Auto-close any expired ON_DUTY sessions (respecting active overnight shifts)
+    close_stale_open_sessions(db, cycle_date, user_id=user.id, now_override=now_utc)
 
-    # 2. Prevent duplicate check-in or multiple sessions within the same 12 PM cycle
-    active_session = (
-        db.query(AttendanceRecord)
-        .filter(
-            AttendanceRecord.user_id == user.id,
-            AttendanceRecord.attendance_date == cycle_date,
-            AttendanceRecord.status == "ON_DUTY",
-            AttendanceRecord.punch_out_time.is_(None),
-            AttendanceRecord.is_deleted.is_(False),
-        )
-        .first()
-    )
+    # 2. Prevent duplicate check-in or multiple sessions within the same cycle / active overnight shift
+    active_session = _find_active_open_session(db, user.id, cycle_date, now_ist)
     if active_session:
         raise ValueError("You are already checked in. Please punch out before starting a new duty session.")
 
@@ -435,24 +495,24 @@ def punch_in(
     clean_address = location_address.strip() if location_address and location_address.strip() else None
     selfie_path = _validate_and_save_selfie(method, selfie_file, latitude, longitude)
 
-    # 4. Resolve shift & late minutes
+    # 4. Resolve shift, attendance date (for overnight post-midnight punch-in), & late minutes
     shift = get_user_effective_shift(db, user.id, now_ist)
+    record_date = cycle_date
     late_minutes = 0
     if shift:
-        now_time = now_ist.time()
-        start_time = shift.start_time
-        # Convert to minutes since midnight for comparison
-        now_mins = now_time.hour * 60 + now_time.minute
-        shift_start_mins = start_time.hour * 60 + start_time.minute
-        allowed_mins = shift_start_mins + shift.grace_period_minutes
-        if not shift.is_overnight and now_mins > allowed_mins:
-            late_minutes = now_mins - shift_start_mins
+        overnight = bool(shift.is_overnight or shift.end_time <= shift.start_time)
+        if overnight and now_ist.time() < shift.end_time:
+            record_date = cycle_date - timedelta(days=1)
+        shift_start_ist, _ = _shift_window_ist(shift, record_date)
+        allowed_start_ist = shift_start_ist + timedelta(minutes=shift.grace_period_minutes)
+        if now_ist > allowed_start_ist:
+            late_minutes = int((now_ist - shift_start_ist).total_seconds() // 60)
 
-    # 5. Create new AttendanceRecord for the active 12 AM IST cycle
+    # 5. Create new AttendanceRecord for the active cycle / shift date
     record = AttendanceRecord(
         user_id=user.id,
         shift_id=shift.id if shift else None,
-        attendance_date=cycle_date,
+        attendance_date=record_date,
         punch_in_time=now_utc,
         punch_in_method=method,
         punch_in_selfie=selfie_path,
@@ -484,24 +544,14 @@ def punch_out(
     now_override: Optional[datetime] = None,
 ) -> AttendanceRecord:
     now_utc = _to_utc(now_override)
+    now_ist = _to_ist(now_utc)
     cycle_date = get_attendance_cycle_date(now_utc)
 
-    # Auto-close any stale open sessions from previous 12 PM cycles
-    close_stale_open_sessions(db, cycle_date, user_id=user.id)
+    # Auto-close any expired open sessions (respecting active overnight shifts)
+    close_stale_open_sessions(db, cycle_date, user_id=user.id, now_override=now_utc)
 
-    # 1. Find active session within current 12 PM cycle
-    record = (
-        db.query(AttendanceRecord)
-        .filter(
-            AttendanceRecord.user_id == user.id,
-            AttendanceRecord.attendance_date == cycle_date,
-            AttendanceRecord.status == "ON_DUTY",
-            AttendanceRecord.punch_out_time.is_(None),
-            AttendanceRecord.is_deleted.is_(False),
-        )
-        .order_by(AttendanceRecord.punch_in_time.desc())
-        .first()
-    )
+    # 1. Find active session within current cycle or active overnight shift
+    record = _find_active_open_session(db, user.id, cycle_date, now_ist)
     if not record:
         raise ValueError("No active duty session found. You must punch in first.")
 
@@ -596,22 +646,24 @@ def get_today_duty_status(
     cycle_date = get_attendance_cycle_date(now_utc)
     cycle_start, cycle_end = get_attendance_cycle_bounds(cycle_date)
 
-    # Close any stale open sessions from prior 12 PM cycles so today's dashboard resets cleanly
-    close_stale_open_sessions(db, cycle_date, user_id=user.id)
+    # Close any expired stale open sessions (keeping active overnight shift open past midnight)
+    close_stale_open_sessions(db, cycle_date, user_id=user.id, now_override=now_utc)
 
     user_role = user.role.name if user.role else "unknown"
 
-    # Look for active session or latest record in the current 12 PM cycle
-    record = (
-        db.query(AttendanceRecord)
-        .filter(
-            AttendanceRecord.user_id == user.id,
-            AttendanceRecord.attendance_date == cycle_date,
-            AttendanceRecord.is_deleted.is_(False),
+    # Look for active overnight session first, then today's cycle record
+    record = _find_active_open_session(db, user.id, cycle_date, now_ist)
+    if not record:
+        record = (
+            db.query(AttendanceRecord)
+            .filter(
+                AttendanceRecord.user_id == user.id,
+                AttendanceRecord.attendance_date == cycle_date,
+                AttendanceRecord.is_deleted.is_(False),
+            )
+            .order_by(AttendanceRecord.punch_in_time.desc())
+            .first()
         )
-        .order_by(AttendanceRecord.punch_in_time.desc())
-        .first()
-    )
 
     if not record:
         shift = get_user_effective_shift(db, user.id, now_ist)

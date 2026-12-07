@@ -103,6 +103,35 @@ def init_db():
                 ):
                     if col_name not in qc_cols:
                         conn.execute(text(f"ALTER TABLE inward_quality_checks ADD COLUMN {col_name} {col_type}"))
+
+        existing_tables = set(inspector.get_table_names())
+        for profile_table in (
+            "accounts_profiles",
+            "checker_profiles",
+            "gate_guard_profiles",
+            "godown_incharge_profiles",
+            "hr_profiles",
+            "packaging_profiles",
+            "sales_dispatch_incharge_profiles",
+            "supervisor_profiles",
+            "weighbridge_profiles",
+        ):
+            if profile_table in existing_tables:
+                prof_cols = {c["name"]: c for c in inspector.get_columns(profile_table)}
+                with engine.begin() as conn:
+                    for col_name, col_type in (
+                        ("aadhar_image", "TEXT"),
+                        ("pan_card_image", "TEXT"),
+                        ("bank_name", "VARCHAR(150)"),
+                        ("account_number", "VARCHAR(50)"),
+                        ("ifsc_code", "VARCHAR(20)"),
+                        ("department_id", "INTEGER REFERENCES departments(id)"),
+                        ("designation_id", "INTEGER REFERENCES designations(id)"),
+                    ):
+                        if col_name not in prof_cols:
+                            conn.execute(text(f"ALTER TABLE {profile_table} ADD COLUMN {col_name} {col_type}"))
+                    if "profile_pic" in prof_cols and "VARCHAR" in str(prof_cols["profile_pic"]["type"]).upper():
+                        conn.execute(text(f"ALTER TABLE {profile_table} ALTER COLUMN profile_pic TYPE TEXT"))
     except Exception as e:
         print(f"[WARNING] Database connection / migration notice: {e}")
 

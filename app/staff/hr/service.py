@@ -1,12 +1,18 @@
 from fastapi import UploadFile
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.auth.models import Role, User
 from app.auth.service import _get_role_profile_model_map
-from app.staff.base_service import StaffService, clean_optional, profile_fields
-from app.staff.hr.models import HRProfile
+from app.staff.base_service import StaffService, clean_optional, profile_fields, resolve_media_url
+from app.staff.hr.models import Department, Designation, HRProfile
 from app.staff.hr.schemas import (
+    DepartmentCreate,
+    DepartmentOut,
+    DepartmentUpdate,
+    DesignationCreate,
+    DesignationOut,
+    DesignationUpdate,
     MasterStaffListItem,
     StaffHireCreate,
     StaffHireOut,
@@ -58,6 +64,8 @@ class HRManagementService:
         data: StaffHireCreate,
         profile_pic: UploadFile | None,
         created_by: int,
+        aadhar_image: UploadFile | None = None,
+        pan_card_image: UploadFile | None = None,
     ) -> StaffHireOut:
         target_service = get_service_for_role(data.role)
         profile = target_service.register(
@@ -67,10 +75,20 @@ class HRManagementService:
             address=data.address,
             email=clean_optional(data.email),
             password=clean_optional(data.password),
-            profile_pic=profile_pic,
+            profile_pic=profile_pic or clean_optional(data.profile_pic),
+            aadhar_image=aadhar_image or clean_optional(data.aadhar_image),
+            pan_card_image=pan_card_image or clean_optional(data.pan_card_image),
+            bank_name=clean_optional(data.bank_name),
+            account_number=clean_optional(data.account_number),
+            ifsc_code=clean_optional(data.ifsc_code),
+            department_id=data.department_id,
+            designation_id=data.designation_id,
             created_by=created_by,
         )
         fields = profile_fields(profile)
+        dept_name, desg_name = self._resolve_dept_desg_names(
+            db, getattr(profile, "department_id", None), getattr(profile, "designation_id", None)
+        )
         user = profile.user
         return StaffHireOut(
             id=fields["id"],
@@ -79,10 +97,32 @@ class HRManagementService:
             mobile=fields["mobile"],
             address=fields["address"],
             profile_pic_url=fields["profile_pic_url"],
+            aadhar_image_url=fields["aadhar_image_url"],
+            pan_card_image_url=fields["pan_card_image_url"],
+            bank_name=fields["bank_name"],
+            account_number=fields["account_number"],
+            ifsc_code=fields["ifsc_code"],
+            department_id=getattr(profile, "department_id", None),
+            department_name=dept_name,
+            designation_id=getattr(profile, "designation_id", None),
+            designation_name=desg_name,
             role=fields["role"],
             role_display=user.role.display_name if user and user.role else fields["role"],
             is_active=fields["is_active"],
         )
+
+    def _resolve_dept_desg_names(
+        self, db: Session, department_id: int | None, designation_id: int | None
+    ) -> tuple[str | None, str | None]:
+        dept_name = None
+        desg_name = None
+        if department_id is not None:
+            dept = db.get(Department, department_id)
+            dept_name = dept.name if dept else None
+        if designation_id is not None:
+            desg = db.get(Designation, designation_id)
+            desg_name = desg.name if desg else None
+        return dept_name, desg_name
 
     def list_all_staff(
         self,
@@ -90,6 +130,8 @@ class HRManagementService:
         role_filter: str | None = None,
         status_filter: bool | None = None,
         search: str | None = None,
+        department_id: int | None = None,
+        designation_id: int | None = None,
         skip: int = 0,
         limit: int = 100,
     ) -> tuple[list[MasterStaffListItem], int]:
@@ -114,10 +156,18 @@ class HRManagementService:
                 )
             )
 
-        total = q.count()
-        users = q.order_by(User.id.desc()).offset(skip).limit(limit).all()
+        has_dept_filter = isinstance(department_id, int)
+        has_desg_filter = isinstance(designation_id, int)
+        total_all = q.count()
+        users = (
+            q.order_by(User.id.desc()).all()
+            if (has_dept_filter or has_desg_filter)
+            else q.order_by(User.id.desc()).offset(skip).limit(limit).all()
+        )
 
         profile_model_map = _get_role_profile_model_map()
+        dept_names = {d.id: d.name for d in db.query(Department).all()}
+        desg_names = {g.id: g.name for g in db.query(Designation).all()}
         items: list[MasterStaffListItem] = []
 
         for u in users:
@@ -125,6 +175,13 @@ class HRManagementService:
             role_disp = u.role.display_name if u.role else role_name
             addr = None
             pic = None
+            aadhar_url = None
+            pan_url = None
+            bank_name = None
+            account_number = None
+            ifsc_code = None
+            dept_id = None
+            desg_id = None
 
             model_cls = profile_model_map.get(role_name)
             if model_cls:
@@ -135,8 +192,19 @@ class HRManagementService:
                 )
                 if prof:
                     addr = getattr(prof, "address", None)
-                    p_pic = getattr(prof, "profile_pic", None)
-                    pic = f"/media/{p_pic}" if p_pic else None
+                    pic = resolve_media_url(getattr(prof, "profile_pic", None))
+                    aadhar_url = resolve_media_url(getattr(prof, "aadhar_image", None))
+                    pan_url = resolve_media_url(getattr(prof, "pan_card_image", None))
+                    bank_name = getattr(prof, "bank_name", None)
+                    account_number = getattr(prof, "account_number", None)
+                    ifsc_code = getattr(prof, "ifsc_code", None)
+                    dept_id = getattr(prof, "department_id", None)
+                    desg_id = getattr(prof, "designation_id", None)
+
+            if has_dept_filter and dept_id != department_id:
+                continue
+            if has_desg_filter and desg_id != designation_id:
+                continue
 
             items.append(
                 MasterStaffListItem(
@@ -149,12 +217,23 @@ class HRManagementService:
                     email=u.email,
                     address=addr,
                     profile_pic_url=pic,
+                    aadhar_image_url=aadhar_url,
+                    pan_card_image_url=pan_url,
+                    bank_name=bank_name,
+                    account_number=account_number,
+                    ifsc_code=ifsc_code,
+                    department_id=dept_id,
+                    department_name=dept_names.get(dept_id) if dept_id is not None else None,
+                    designation_id=desg_id,
+                    designation_name=desg_names.get(desg_id) if desg_id is not None else None,
                     is_active=u.is_active,
                     created_at=u.created_at,
                 )
             )
 
-        return items, total
+        if has_dept_filter or has_desg_filter:
+            return items[skip : skip + limit], len(items)
+        return items, total_all
 
     def set_staff_status(
         self,
@@ -207,11 +286,15 @@ class HRManagementService:
             detail=detail_msg,
         )
 
-    def _format_staff_detail(self, profile) -> UniversalStaffDetailOut:
+    def _format_staff_detail(self, profile, db: Session | None = None) -> UniversalStaffDetailOut:
         user = profile.user
         role_name = user.role.name if user.role else "staff"
         role_disp = user.role.display_name if user.role else role_name
-        pic_url = f"/media/{profile.profile_pic}" if getattr(profile, "profile_pic", None) else None
+        dept_id = getattr(profile, "department_id", None)
+        desg_id = getattr(profile, "designation_id", None)
+        dept_name, desg_name = (
+            self._resolve_dept_desg_names(db, dept_id, desg_id) if db is not None else (None, None)
+        )
         return UniversalStaffDetailOut(
             user_id=user.id,
             name=user.full_name,
@@ -221,7 +304,16 @@ class HRManagementService:
             mobile=profile.mobile,
             email=user.email,
             address=getattr(profile, "address", None),
-            profile_pic_url=pic_url,
+            profile_pic_url=resolve_media_url(getattr(profile, "profile_pic", None)),
+            aadhar_image_url=resolve_media_url(getattr(profile, "aadhar_image", None)),
+            pan_card_image_url=resolve_media_url(getattr(profile, "pan_card_image", None)),
+            bank_name=getattr(profile, "bank_name", None),
+            account_number=getattr(profile, "account_number", None),
+            ifsc_code=getattr(profile, "ifsc_code", None),
+            department_id=dept_id,
+            department_name=dept_name,
+            designation_id=desg_id,
+            designation_name=desg_name,
             is_active=user.is_active,
             created_at=user.created_at,
             updated_at=user.updated_at,
@@ -235,7 +327,7 @@ class HRManagementService:
         role_name = user.role.name if user.role else "staff"
         target_service = get_service_for_role(role_name)
         profile = target_service.get(db, user_id)
-        return self._format_staff_detail(profile)
+        return self._format_staff_detail(profile, db=db)
 
     def update_staff(
         self,
@@ -248,7 +340,14 @@ class HRManagementService:
         mobile: str | None = None,
         address: str | None = None,
         password: str | None = None,
-        profile_pic: UploadFile | None = None,
+        profile_pic: UploadFile | str | None = None,
+        aadhar_image: UploadFile | str | None = None,
+        pan_card_image: UploadFile | str | None = None,
+        bank_name: str | None = None,
+        account_number: str | None = None,
+        ifsc_code: str | None = None,
+        department_id: int | None = None,
+        designation_id: int | None = None,
     ) -> UniversalStaffDetailOut:
         user = db.query(User).filter(User.id == user_id, User.is_deleted.is_(False)).first()
         if not user:
@@ -268,9 +367,16 @@ class HRManagementService:
             address=clean_optional(address),
             password=clean_optional(password),
             profile_pic=profile_pic,
+            aadhar_image=aadhar_image,
+            pan_card_image=pan_card_image,
+            bank_name=clean_optional(bank_name),
+            account_number=clean_optional(account_number),
+            ifsc_code=clean_optional(ifsc_code),
+            department_id=department_id,
+            designation_id=designation_id,
             updated_by=current_user.id,
         )
-        return self._format_staff_detail(profile)
+        return self._format_staff_detail(profile, db=db)
 
     def delete_staff(self, db: Session, user_id: int, current_user: User) -> dict:
         user = db.query(User).filter(User.id == user_id, User.is_deleted.is_(False)).first()
@@ -290,6 +396,171 @@ class HRManagementService:
         target_service = get_service_for_role(role_name)
         target_service.delete(db, user_id, deleted_by=current_user.id)
         return {"detail": f"Staff member '{user_name}' ({role_disp}) deleted successfully"}
+
+    # ---------------- Department & Designation Master Management ---------------- #
+
+    def ensure_default_departments_and_designations(self, db: Session) -> None:
+        if db.query(Department).count() == 0:
+            default_depts = [
+                ("Gate Security", "DEPT_GATE", "Truck entry/exit gate operations"),
+                ("Weighbridge", "DEPT_WEIGH", "Gross and tare weighment operations"),
+                ("Quality Control", "DEPT_QC", "Moisture, ratio, and grain quality inspection"),
+                ("Godown & Milling", "DEPT_GODOWN", "Storage, unloading, and mill floor supervision"),
+                ("Accounts", "DEPT_ACC", "Settlement, invoicing, and finance"),
+                ("Human Resources", "DEPT_HR", "Manpower, attendance, and staff records"),
+                ("Packaging", "DEPT_PACK", "Rice bagging and packaging"),
+                ("Sales & Dispatch", "DEPT_SALES", "Order dispatch and outward logistics"),
+            ]
+            for name, code, desc in default_depts:
+                db.add(Department(name=name, code=code, description=desc, is_active=True))
+            db.commit()
+
+        if db.query(Designation).count() == 0:
+            dept_map = {d.code: d.id for d in db.query(Department).all()}
+            default_desgs = [
+                ("Security Guard", "DESG_GUARD", dept_map.get("DEPT_GATE")),
+                ("Weighbridge Operator", "DESG_WB_OP", dept_map.get("DEPT_WEIGH")),
+                ("Quality Inspector", "DESG_QC_INSP", dept_map.get("DEPT_QC")),
+                ("Floor Supervisor", "DESG_SUP", dept_map.get("DEPT_GODOWN")),
+                ("Godown Incharge", "DESG_GODOWN", dept_map.get("DEPT_GODOWN")),
+                ("Accountant", "DESG_ACC", dept_map.get("DEPT_ACC")),
+                ("HR Executive", "DESG_HR", dept_map.get("DEPT_HR")),
+                ("Packaging Operator", "DESG_PACK", dept_map.get("DEPT_PACK")),
+                ("Dispatch Incharge", "DESG_SALES", dept_map.get("DEPT_SALES")),
+            ]
+            for name, code, dept_id in default_desgs:
+                db.add(Designation(name=name, code=code, department_id=dept_id, is_active=True))
+            db.commit()
+
+    def list_departments(self, db: Session, active_only: bool = False) -> list[DepartmentOut]:
+        self.ensure_default_departments_and_designations(db)
+        q = db.query(Department).filter(Department.is_deleted.is_(False))
+        if active_only:
+            q = q.filter(Department.is_active.is_(True))
+        return [DepartmentOut.model_validate(d) for d in q.order_by(Department.name.asc()).all()]
+
+    def create_department(self, db: Session, data: DepartmentCreate, user_id: int) -> DepartmentOut:
+        name = data.name.strip()
+        code = (data.code or f"DEPT_{name[:12]}").strip().upper().replace(" ", "_")
+        clash = db.query(Department).filter(
+            or_(func.lower(Department.name) == name.lower(), func.lower(Department.code) == code.lower()),
+            Department.is_deleted.is_(False),
+        ).first()
+        if clash:
+            raise ValueError(f"Department '{name}' or code '{code}' already exists.")
+        dept = Department(name=name, code=code, description=clean_optional(data.description), is_active=True, created_by=user_id)
+        db.add(dept)
+        db.commit()
+        db.refresh(dept)
+        return DepartmentOut.model_validate(dept)
+
+    def update_department(self, db: Session, dept_id: int, data: DepartmentUpdate, user_id: int) -> DepartmentOut:
+        dept = db.query(Department).filter(Department.id == dept_id, Department.is_deleted.is_(False)).first()
+        if not dept:
+            raise LookupError(f"Department #{dept_id} not found.")
+        if data.name is not None:
+            dept.name = data.name.strip()
+        if data.code is not None:
+            dept.code = data.code.strip().upper().replace(" ", "_")
+        if data.description is not None:
+            dept.description = clean_optional(data.description)
+        if data.is_active is not None:
+            dept.is_active = data.is_active
+        dept.updated_by = user_id
+        db.commit()
+        db.refresh(dept)
+        return DepartmentOut.model_validate(dept)
+
+    def delete_department(self, db: Session, dept_id: int, user_id: int) -> dict:
+        dept = db.query(Department).filter(Department.id == dept_id, Department.is_deleted.is_(False)).first()
+        if not dept:
+            raise LookupError(f"Department #{dept_id} not found.")
+        dept.is_deleted = True
+        dept.is_active = False
+        dept.updated_by = user_id
+        db.commit()
+        return {"detail": f"Department '{dept.name}' deleted successfully"}
+
+    def _desg_out(self, d: Designation) -> DesignationOut:
+        return DesignationOut(
+            id=d.id,
+            name=d.name,
+            code=d.code,
+            department_id=d.department_id,
+            department_name=d.department.name if d.department else None,
+            description=d.description,
+            is_active=d.is_active,
+            created_at=d.created_at,
+        )
+
+    def list_designations(
+        self, db: Session, department_id: int | None = None, active_only: bool = False
+    ) -> list[DesignationOut]:
+        self.ensure_default_departments_and_designations(db)
+        q = db.query(Designation).filter(Designation.is_deleted.is_(False))
+        if department_id is not None:
+            q = q.filter(Designation.department_id == department_id)
+        if active_only:
+            q = q.filter(Designation.is_active.is_(True))
+        return [self._desg_out(d) for d in q.order_by(Designation.name.asc()).all()]
+
+    def create_designation(self, db: Session, data: DesignationCreate, user_id: int) -> DesignationOut:
+        if data.department_id is not None:
+            dept = db.query(Department).filter(Department.id == data.department_id, Department.is_deleted.is_(False)).first()
+            if not dept:
+                raise ValueError(f"Department #{data.department_id} not found.")
+        name = data.name.strip()
+        code = (data.code or f"DESG_{name[:12]}").strip().upper().replace(" ", "_")
+        clash = db.query(Designation).filter(
+            or_(func.lower(Designation.name) == name.lower(), func.lower(Designation.code) == code.lower()),
+            Designation.is_deleted.is_(False),
+        ).first()
+        if clash:
+            raise ValueError(f"Designation '{name}' or code '{code}' already exists.")
+        desg = Designation(
+            name=name,
+            code=code,
+            department_id=data.department_id,
+            description=clean_optional(data.description),
+            is_active=True,
+            created_by=user_id,
+        )
+        db.add(desg)
+        db.commit()
+        db.refresh(desg)
+        return self._desg_out(desg)
+
+    def update_designation(self, db: Session, desg_id: int, data: DesignationUpdate, user_id: int) -> DesignationOut:
+        desg = db.query(Designation).filter(Designation.id == desg_id, Designation.is_deleted.is_(False)).first()
+        if not desg:
+            raise LookupError(f"Designation #{desg_id} not found.")
+        if data.department_id is not None:
+            dept = db.query(Department).filter(Department.id == data.department_id, Department.is_deleted.is_(False)).first()
+            if not dept:
+                raise ValueError(f"Department #{data.department_id} not found.")
+            desg.department_id = data.department_id
+        if data.name is not None:
+            desg.name = data.name.strip()
+        if data.code is not None:
+            desg.code = data.code.strip().upper().replace(" ", "_")
+        if data.description is not None:
+            desg.description = clean_optional(data.description)
+        if data.is_active is not None:
+            desg.is_active = data.is_active
+        desg.updated_by = user_id
+        db.commit()
+        db.refresh(desg)
+        return self._desg_out(desg)
+
+    def delete_designation(self, db: Session, desg_id: int, user_id: int) -> dict:
+        desg = db.query(Designation).filter(Designation.id == desg_id, Designation.is_deleted.is_(False)).first()
+        if not desg:
+            raise LookupError(f"Designation #{desg_id} not found.")
+        desg.is_deleted = True
+        desg.is_active = False
+        desg.updated_by = user_id
+        db.commit()
+        return {"detail": f"Designation '{desg.name}' deleted successfully"}
 
 
 hr_management_service = HRManagementService()
