@@ -23,6 +23,7 @@ from app.staff.inward_workflow_router import router as inward_workflow_router
 from app.staff.inward.router import router as inward_settlement_router
 from app.topics.router import router as topics_router
 from app.attendance.router import router as attendance_router
+from app.accounts.router import router as accounts_finance_router
 
 app = FastAPI(title="Kognos Rice Mill API")
 
@@ -49,6 +50,7 @@ app.include_router(inward_workflow_router)
 app.include_router(topics_router)
 app.include_router(attendance_router)
 app.include_router(inward_settlement_router)
+app.include_router(accounts_finance_router)
 app.mount("/media", StaticFiles(directory=UPLOAD_ROOT), name="media")
 
 
