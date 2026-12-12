@@ -102,7 +102,7 @@ def upgrade() -> None:
     op.create_index("ix_journal_entries_financial_year", "journal_entries", ["financial_year"])
     op.create_index("ix_journal_entries_reference_type", "journal_entries", ["reference_type"])
     op.create_index("ix_journal_entries_reference_id", "journal_entries", ["reference_id"])
-
+give 
     op.create_table(
         "journal_lines",
         sa.Column("id", sa.Integer(), primary_key=True),
