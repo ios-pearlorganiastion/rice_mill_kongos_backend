@@ -615,7 +615,7 @@ def punch_out(
         # Shift-free standard daily threshold: >= 8h (480 mins) -> PRESENT, < 8h -> HALF_DAY
         if net_minutes >= 480:
             final_status = "PRESENT"
-            overtime_minutes = net_minutes - 480
+            overtime_minutes = net_minutes - 480  
         else:
             final_status = "HALF_DAY"
 

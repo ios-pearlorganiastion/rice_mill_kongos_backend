@@ -202,30 +202,6 @@ def login_and_send_email_otp(
     return otp, user
 
 
-def send_otp(db: Session, mobile: str, expected_role: str | None = None) -> tuple[str, User]:
-    clean_mobile = mobile.strip()
-    user, profile = get_user_and_profile_by_mobile(db, clean_mobile)
-    if not user:
-        raise LookupError(f"No user found with mobile number {clean_mobile}")
-    if not user.is_active:
-        raise ValueError("Account is inactive, please contact the admin")
-
-    if expected_role:
-        if not is_role_matching(user.role.name, user.role.display_name, expected_role):
-            role_display = user.role.display_name or user.role.name
-            raise PermissionError(
-                f"Access denied: Mobile number {clean_mobile} is registered with role '{role_display}' "
-                f"and is not authorized to access the '{expected_role}' dashboard."
-            )
-
-    new_otp = generate_random_otp()
-    user.otp = new_otp
-    if profile and hasattr(profile, "otp"):
-        profile.otp = new_otp
-    db.commit()
-    return new_otp, user
-
-
 def authenticate_otp(
     db: Session,
     mobile: str | None = None,
@@ -272,8 +248,8 @@ def authenticate_otp(
     user_otp = getattr(user, "otp", None)
     profile_otp = getattr(profile, "otp", None) if profile else None
 
-    # Check match against stored OTP, or testing default '123456'
-    if clean_otp != user_otp and clean_otp != profile_otp and clean_otp != "123456":
+    # Check match against stored OTP only (no default OTP bypass)
+    if clean_otp != user_otp and clean_otp != profile_otp:
         raise ValueError("Incorrect verification code (OTP)")
 
     user.last_login_at = datetime.now(timezone.utc)

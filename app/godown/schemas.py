@@ -1,0 +1,116 @@
+from datetime import date
+from decimal import Decimal
+from typing import Optional
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class GodownCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    code: str = Field(min_length=2, max_length=30)
+    godown_type: str = "RAW_PADDY"
+    capacity_kg: Decimal = Decimal("0.00")
+    location: Optional[str] = None
+    incharge_user_id: Optional[int] = None
+
+
+class GodownOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    code: str
+    godown_type: str
+    capacity_kg: Decimal
+    location: Optional[str] = None
+    incharge_user_id: Optional[int] = None
+    is_active: bool
+
+
+class PaddyLotCreate(BaseModel):
+    godown_id: int
+    inward_id: Optional[int] = None
+    inward_invoice_id: Optional[int] = None
+    variety: str = "Standard Paddy"
+    moisture_percent: Optional[Decimal] = None
+    initial_kg: Optional[Decimal] = None
+    received_date: Optional[date] = None
+    notes: Optional[str] = None
+
+
+class PaddyLotOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    lot_number: str
+    godown_id: int
+    godown_name: Optional[str] = None
+    inward_id: Optional[int] = None
+    inward_invoice_id: Optional[int] = None
+    variety: str
+    moisture_percent: Optional[Decimal] = None
+    initial_kg: Decimal
+    available_kg: Decimal
+    received_date: date
+    status: str
+    notes: Optional[str] = None
+
+
+class GodownTransferCreate(BaseModel):
+    paddy_lot_id: int
+    target_godown_id: int
+    quantity_kg: Decimal = Field(gt=0)
+    transfer_date: Optional[date] = None
+    remarks: Optional[str] = None
+
+
+class StockAdjustmentCreate(BaseModel):
+    paddy_lot_id: int
+    adjustment_kg: Decimal  # positive adds stock, negative reduces stock
+    adjustment_date: Optional[date] = None
+    remarks: str = Field(min_length=3, max_length=255)
+
+
+class FifoIssueRequest(BaseModel):
+    quantity_kg: Decimal = Field(gt=0)
+    variety: Optional[str] = None
+    godown_id: Optional[int] = None
+    issue_date: Optional[date] = None
+    reference_type: str = "MILL_ISSUE"
+    reference_id: Optional[int] = None
+    remarks: Optional[str] = None
+
+
+class FifoAllocationOut(BaseModel):
+    paddy_lot_id: int
+    lot_number: str
+    godown_id: int
+    issued_kg: Decimal
+    remaining_lot_kg: Decimal
+
+
+class GodownMovementOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    movement_number: str
+    movement_date: date
+    movement_type: str
+    direction: str
+    godown_id: int
+    paddy_lot_id: int
+    quantity_kg: Decimal
+    balance_after_kg: Decimal
+    reference_type: Optional[str] = None
+    reference_id: Optional[int] = None
+    remarks: Optional[str] = None
+
+
+class GodownStockSummaryRow(BaseModel):
+    godown_id: int
+    godown_name: str
+    godown_code: str
+    godown_type: str
+    capacity_kg: Decimal
+    available_kg: Decimal
+    active_lots: int

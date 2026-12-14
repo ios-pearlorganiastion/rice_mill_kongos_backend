@@ -8,8 +8,6 @@ from app.auth.schemas import (
     EmailLoginRequest,
     EmailLoginResponse,
     LoginRequest,
-    SendOtpRequest,
-    SendOtpResponse,
     TokenResponse,
     UserOut,
     UserProfileOut,
@@ -85,31 +83,6 @@ def direct_login(data: LoginRequest, db: Session = Depends(get_db)):
 
 
 @router.post(
-    "/send-otp",
-    response_model=SendOtpResponse,
-    summary="Send OTP (Mobile) - Legacy fallback",
-    description="Sends OTP to user mobile. Access token is NOT generated here; it is only generated during OTP verification.",
-)
-def send_otp(data: SendOtpRequest, db: Session = Depends(get_db)):
-    try:
-        otp, user = service.send_otp(db, data.mobile, expected_role=data.role)
-    except LookupError as e:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
-    except PermissionError as e:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
-    except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
-
-    return SendOtpResponse(
-        detail=f"OTP successfully sent to {data.mobile.strip()}",
-        mobile=data.mobile.strip(),
-        role=user.role.name,
-        role_display=user.role.display_name or user.role.name,
-        otp=otp,
-    )
-
-
-@router.post(
     "/verify-otp",
     response_model=TokenResponse,
     operation_id="verify_otp",
@@ -170,4 +143,4 @@ def me(user: User = Depends(get_current_user)):
         role=user.role.name,
         role_display=user.role.display_name,
         is_active=user.is_active,
-    )
+    )

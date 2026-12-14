@@ -13,3 +13,7 @@ from app.topics import models as topic_models  # noqa: F401
 from app.attendance import models as attendance_models  # noqa: F401
 from app.staff.inward import models as inward_models  # noqa: F401
 from app.accounts import models as accounts_domain_models  # noqa: F401
+from app.godown import models as godown_domain_models  # noqa: F401
+from app.milling import models as milling_domain_models  # noqa: F401
+from app.packaging import models as packaging_domain_models  # noqa: F401
+from app.dispatch import models as dispatch_domain_models  # noqa: F401
