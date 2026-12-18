@@ -1,0 +1,1022 @@
+{
+  "info": {
+    "name": "Kongos CRM - 12. Smart Attendance & Workforce Management",
+    "_postman_id": "c0000000-0000-4000-8000-000000000012",
+    "description": "Module collection for 'Smart Attendance & Workforce Management' (24 endpoints). Import 00_Kongos_CRM.postman_environment.json to share {access_token} across all collections.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "login_email",
+      "value": "gaurav-saini@pearlorganisation.com"
+    },
+    {
+      "key": "login_password",
+      "value": "12345678"
+    },
+    {
+      "key": "email_otp",
+      "value": ""
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    },
+    {
+      "key": "user_id",
+      "value": "1"
+    },
+    {
+      "key": "party_id",
+      "value": "1"
+    },
+    {
+      "key": "buyer_id",
+      "value": "1"
+    },
+    {
+      "key": "bank_account_id",
+      "value": "1"
+    },
+    {
+      "key": "token",
+      "value": "1"
+    },
+    {
+      "key": "inward_id",
+      "value": "1"
+    },
+    {
+      "key": "invoice_id",
+      "value": "1"
+    },
+    {
+      "key": "dept_id",
+      "value": "1"
+    },
+    {
+      "key": "desg_id",
+      "value": "1"
+    },
+    {
+      "key": "shift_id",
+      "value": "1"
+    },
+    {
+      "key": "assignment_id",
+      "value": "1"
+    },
+    {
+      "key": "record_id",
+      "value": "1"
+    },
+    {
+      "key": "statement_id",
+      "value": "1"
+    },
+    {
+      "key": "appointment_id",
+      "value": "1"
+    },
+    {
+      "key": "topic_id",
+      "value": "1"
+    },
+    {
+      "key": "godown_id",
+      "value": "1"
+    },
+    {
+      "key": "batch_id",
+      "value": "1"
+    },
+    {
+      "key": "dispatch_id",
+      "value": "1"
+    },
+    {
+      "key": "qc_id",
+      "value": "1"
+    },
+    {
+      "key": "standard_id",
+      "value": "1"
+    },
+    {
+      "key": "item_id",
+      "value": "1"
+    },
+    {
+      "key": "id",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "Employee Punch In (Self One-Tap Button or QR Code Scan)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/attendance/punch-in",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "attendance",
+            "punch-in"
+          ]
+        },
+        "description": "[POST /attendance/punch-in]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"method\": \"SELF_BUTTON\",\n  \"qr_token\": \"sample\",\n  \"device_meta\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Employee Punch Out (Self One-Tap Button or QR Code Scan)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/attendance/punch-out",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "attendance",
+            "punch-out"
+          ]
+        },
+        "description": "[POST /attendance/punch-out]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"method\": \"SELF_BUTTON\",\n  \"qr_token\": \"sample\",\n  \"device_meta\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Employee Punch In with Live Selfie & GPS Location",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/attendance/selfie/punch-in",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "attendance",
+            "selfie",
+            "punch-in"
+          ]
+        },
+        "description": "[POST /attendance/selfie/punch-in]\nMarks Punch In using server IST date & time upon selfie capture, stores the selfie image,\nand saves live GPS coordinates for any role.",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "selfie",
+              "value": "sample",
+              "type": "text"
+            },
+            {
+              "key": "latitude",
+              "value": "1000.0",
+              "type": "text"
+            },
+            {
+              "key": "longitude",
+              "value": "1000.0",
+              "type": "text"
+            },
+            {
+              "key": "accuracy_meters",
+              "value": "1000.0",
+              "type": "text"
+            },
+            {
+              "key": "location_address",
+              "value": "sample",
+              "type": "text"
+            },
+            {
+              "key": "device_meta",
+              "value": "sample",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Employee Punch Out with Live Selfie & GPS Location",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/attendance/selfie/punch-out",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "attendance",
+            "selfie",
+            "punch-out"
+          ]
+        },
+        "description": "[POST /attendance/selfie/punch-out]\nMarks Punch Out using server IST date & time upon selfie capture, stores the exit selfie,\nsaves live GPS coordinates, and freezes daily working hours.",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "selfie",
+              "value": "sample",
+              "type": "text"
+            },
+            {
+              "key": "latitude",
+              "value": "1000.0",
+              "type": "text"
+            },
+            {
+              "key": "longitude",
+              "value": "1000.0",
+              "type": "text"
+            },
+            {
+              "key": "accuracy_meters",
+              "value": "1000.0",
+              "type": "text"
+            },
+            {
+              "key": "location_address",
+              "value": "sample",
+              "type": "text"
+            },
+            {
+              "key": "device_meta",
+              "value": "sample",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Get Current User's Today Duty Status & Live Timer",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/attendance/my-status",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "attendance",
+            "my-status"
+          ]
+        },
+        "description": "[GET /attendance/my-status]"
+      },
+      "response": []
+    },
+    {
+      "name": "Any-Role Dashboard: Today's Punch In/Out (or N/A) & Live Working Hours",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/attendance/dashboard",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "attendance",
+            "dashboard"
+          ]
+        },
+        "description": "[GET /attendance/dashboard]\nUniversal role dashboard endpoint (works for every authenticated role).\nResets daily at 12:00 AM IST (Midnight), runs Shift-Free by default unless HR\nassigns a shift, returns 'N/A' when punch-in or punch-out is missing,\nand counts live working hours until punch-out or midnight."
+      },
+      "response": []
+    },
+    {
+      "name": "Get Current User's Personal Attendance History",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/attendance/my-history",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "attendance",
+            "my-history"
+          ],
+          "query": [
+            {
+              "key": "skip",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /attendance/my-history]"
+      },
+      "response": []
+    },
+    {
+      "name": "Get Current User's Monthly Attendance Summary",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/attendance/my-summary",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "attendance",
+            "my-summary"
+          ],
+          "query": [
+            {
+              "key": "month",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "year",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /attendance/my-summary]"
+      },
+      "response": []
+    },
+    {
+      "name": "HR Live Workforce Attendance Dashboard",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/attendance/hr/dashboard",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "attendance",
+            "hr",
+            "dashboard"
+          ],
+          "query": [
+            {
+              "key": "target_date",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /attendance/hr/dashboard]"
+      },
+      "response": []
+    },
+    {
+      "name": "HR Search & Filter All Staff Attendance Records",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/attendance/hr/records",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "attendance",
+            "hr",
+            "records"
+          ],
+          "query": [
+            {
+              "key": "date",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "role",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "search",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "method",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "status",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "skip",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /attendance/hr/records]"
+      },
+      "response": []
+    },
+    {
+      "name": "HR Manual Attendance Entry for ANY User/Role (with mandatory reason)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/attendance/hr/manual-entry",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "attendance",
+            "hr",
+            "manual-entry"
+          ]
+        },
+        "description": "[POST /attendance/hr/manual-entry]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_user_id\": 1,\n  \"attendance_date\": \"2026-12-18\",\n  \"action\": \"FULL_DAY_RECORD\",\n  \"punch_in_time\": \"sample\",\n  \"punch_out_time\": \"sample\",\n  \"status\": \"PRESENT\",\n  \"reason\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "HR Correct/Adjust an Existing Attendance Record (Audit Logged)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/attendance/hr/records/{{record_id}}/correct",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "attendance",
+            "hr",
+            "records",
+            "{{record_id}}",
+            "correct"
+          ]
+        },
+        "description": "[PATCH /attendance/hr/records/{record_id}/correct]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"punch_in_time\": \"2026-12-18T10:00:00Z\",\n  \"punch_out_time\": \"2026-12-18T10:00:00Z\",\n  \"status\": \"sample\",\n  \"reason\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "List All Mill Work Shifts",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/attendance/hr/shifts",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "attendance",
+            "hr",
+            "shifts"
+          ]
+        },
+        "description": "[GET /attendance/hr/shifts]"
+      },
+      "response": []
+    },
+    {
+      "name": "Create a New Shift Configuration",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/attendance/hr/shifts",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "attendance",
+            "hr",
+            "shifts"
+          ]
+        },
+        "description": "[POST /attendance/hr/shifts]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Sample Name\",\n  \"code\": \"sample\",\n  \"start_time\": \"sample\",\n  \"end_time\": \"sample\",\n  \"is_overnight\": false,\n  \"grace_period_minutes\": 15,\n  \"break_duration_minutes\": 60,\n  \"full_day_minimum_minutes\": 480,\n  \"half_day_minimum_minutes\": 240\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Edit an Existing Shift (HR & Admin)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/attendance/hr/shifts/{{shift_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "attendance",
+            "hr",
+            "shifts",
+            "{{shift_id}}"
+          ]
+        },
+        "description": "[PATCH /attendance/hr/shifts/{shift_id}]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Sample Name\",\n  \"start_time\": \"sample\",\n  \"end_time\": \"sample\",\n  \"is_overnight\": true,\n  \"grace_period_minutes\": 1,\n  \"break_duration_minutes\": 1,\n  \"full_day_minimum_minutes\": 1,\n  \"half_day_minimum_minutes\": 1,\n  \"is_active\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "List Employee Shift Assignments (HR & Admin)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/attendance/hr/shift-assignments",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "attendance",
+            "hr",
+            "shift-assignments"
+          ],
+          "query": [
+            {
+              "key": "user_id",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "shift_id",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /attendance/hr/shift-assignments]"
+      },
+      "response": []
+    },
+    {
+      "name": "Assign a Shift to an Employee (HR & Admin)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/attendance/hr/shift-assignments",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "attendance",
+            "hr",
+            "shift-assignments"
+          ]
+        },
+        "description": "[POST /attendance/hr/shift-assignments]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"user_id\": 1,\n  \"shift_id\": 1,\n  \"effective_from\": \"2026-12-18\",\n  \"effective_to\": \"2026-12-18\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Remove Shift Assignment (Reverts Worker to Shift-Free Mode)",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/attendance/hr/shift-assignments/{{assignment_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "attendance",
+            "hr",
+            "shift-assignments",
+            "{{assignment_id}}"
+          ]
+        },
+        "description": "[DELETE /attendance/hr/shift-assignments/{assignment_id}]"
+      },
+      "response": []
+    },
+    {
+      "name": "List Registered Mill QR Locations",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/attendance/hr/qr-locations",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "attendance",
+            "hr",
+            "qr-locations"
+          ]
+        },
+        "description": "[GET /attendance/hr/qr-locations]"
+      },
+      "response": []
+    },
+    {
+      "name": "Register a New Mill QR Location",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/attendance/hr/qr-locations",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "attendance",
+            "hr",
+            "qr-locations"
+          ]
+        },
+        "description": "[POST /attendance/hr/qr-locations]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"location_code\": \"sample\",\n  \"location_name\": \"Sample Name\",\n  \"qr_token\": \"sample\",\n  \"permitted_departments\": \"all\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "HR Generate Monthly Consolidated Attendance Statement",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/attendance/hr/statements/generate",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "attendance",
+            "hr",
+            "statements",
+            "generate"
+          ]
+        },
+        "description": "[POST /attendance/hr/statements/generate]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"month\": 1,\n  \"year\": 1,\n  \"title\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "HR Submit Finalized Statement to Accounts",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/attendance/hr/statements/{{statement_id}}/submit",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "attendance",
+            "hr",
+            "statements",
+            "{{statement_id}}",
+            "submit"
+          ]
+        },
+        "description": "[POST /attendance/hr/statements/{statement_id}/submit]"
+      },
+      "response": []
+    },
+    {
+      "name": "Accounts Department View Submitted Monthly Statements for Payroll",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/attendance/accounts/statements",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "attendance",
+            "accounts",
+            "statements"
+          ]
+        },
+        "description": "[GET /attendance/accounts/statements]"
+      },
+      "response": []
+    },
+    {
+      "name": "Accounts Department Get Detailed Employee Statement with Payable Days & OT",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/attendance/accounts/statements/{{statement_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "attendance",
+            "accounts",
+            "statements",
+            "{{statement_id}}"
+          ]
+        },
+        "description": "[GET /attendance/accounts/statements/{statement_id}]"
+      },
+      "response": []
+    }
+  ]
+}

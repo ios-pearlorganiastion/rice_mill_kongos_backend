@@ -1,0 +1,1393 @@
+{
+  "info": {
+    "name": "Kongos CRM - 03. Accounts & Finance",
+    "_postman_id": "c0000000-0000-4000-8000-000000000003",
+    "description": "Module collection for 'Accounts & Finance' (36 endpoints). Import 00_Kongos_CRM.postman_environment.json to share {access_token} across all collections.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "login_email",
+      "value": "gaurav-saini@pearlorganisation.com"
+    },
+    {
+      "key": "login_password",
+      "value": "12345678"
+    },
+    {
+      "key": "email_otp",
+      "value": ""
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    },
+    {
+      "key": "user_id",
+      "value": "1"
+    },
+    {
+      "key": "party_id",
+      "value": "1"
+    },
+    {
+      "key": "buyer_id",
+      "value": "1"
+    },
+    {
+      "key": "bank_account_id",
+      "value": "1"
+    },
+    {
+      "key": "token",
+      "value": "1"
+    },
+    {
+      "key": "inward_id",
+      "value": "1"
+    },
+    {
+      "key": "invoice_id",
+      "value": "1"
+    },
+    {
+      "key": "dept_id",
+      "value": "1"
+    },
+    {
+      "key": "desg_id",
+      "value": "1"
+    },
+    {
+      "key": "shift_id",
+      "value": "1"
+    },
+    {
+      "key": "assignment_id",
+      "value": "1"
+    },
+    {
+      "key": "record_id",
+      "value": "1"
+    },
+    {
+      "key": "statement_id",
+      "value": "1"
+    },
+    {
+      "key": "appointment_id",
+      "value": "1"
+    },
+    {
+      "key": "topic_id",
+      "value": "1"
+    },
+    {
+      "key": "godown_id",
+      "value": "1"
+    },
+    {
+      "key": "batch_id",
+      "value": "1"
+    },
+    {
+      "key": "dispatch_id",
+      "value": "1"
+    },
+    {
+      "key": "qc_id",
+      "value": "1"
+    },
+    {
+      "key": "standard_id",
+      "value": "1"
+    },
+    {
+      "key": "item_id",
+      "value": "1"
+    },
+    {
+      "key": "id",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "List Coa",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/coa",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "coa"
+          ]
+        },
+        "description": "[GET /accounts/coa]"
+      },
+      "response": []
+    },
+    {
+      "name": "Create Coa",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/coa",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "coa"
+          ]
+        },
+        "description": "[POST /accounts/coa]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"code\": \"sample\",\n  \"name\": \"Sample Name\",\n  \"account_type\": \"sample\",\n  \"sub_type\": \"sample\",\n  \"opening_balance\": \"0.00\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "List Parties",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/parties",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "parties"
+          ],
+          "query": [
+            {
+              "key": "party_type",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "search",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /accounts/parties]"
+      },
+      "response": []
+    },
+    {
+      "name": "Create Party",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/parties",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "parties"
+          ]
+        },
+        "description": "[POST /accounts/parties]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Sample Name\",\n  \"party_type\": \"sample\",\n  \"phone\": \"9876543210\",\n  \"email\": \"user@kongos.com\",\n  \"address\": \"sample\",\n  \"gstin\": \"sample\",\n  \"pan_number\": \"sample\",\n  \"bank_name\": \"Sample Name\",\n  \"account_number\": \"sample\",\n  \"ifsc_code\": \"SBIN0001234\",\n  \"credit_days\": 0,\n  \"credit_limit\": \"0.00\",\n  \"opening_balance\": \"0.00\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Update Party",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/parties/{{party_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "parties",
+            "{{party_id}}"
+          ]
+        },
+        "description": "[PATCH /accounts/parties/{party_id}]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Sample Name\",\n  \"phone\": \"9876543210\",\n  \"email\": \"user@kongos.com\",\n  \"address\": \"sample\",\n  \"gstin\": \"sample\",\n  \"pan_number\": \"sample\",\n  \"bank_name\": \"Sample Name\",\n  \"account_number\": \"sample\",\n  \"ifsc_code\": \"SBIN0001234\",\n  \"credit_days\": 1,\n  \"credit_limit\": 1000.0,\n  \"is_active\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "List Banks",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/banks",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "banks"
+          ]
+        },
+        "description": "[GET /accounts/banks]"
+      },
+      "response": []
+    },
+    {
+      "name": "Create Bank",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/banks",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "banks"
+          ]
+        },
+        "description": "[POST /accounts/banks]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"account_name\": \"Sample Name\",\n  \"bank_name\": \"Sample Name\",\n  \"account_number\": \"sample\",\n  \"ifsc_code\": \"SBIN0001234\",\n  \"branch_name\": \"Sample Name\",\n  \"opening_balance\": \"0.00\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Create Purchase Bill",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/purchase/bills",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "purchase",
+            "bills"
+          ]
+        },
+        "description": "[POST /accounts/purchase/bills]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"bill_date\": \"2026-12-18\",\n  \"due_date\": \"2026-12-18\",\n  \"bill_category\": \"sample\",\n  \"party_id\": 1,\n  \"inward_invoice_id\": 1,\n  \"quantity_kg\": \"0.00\",\n  \"rate_per_kg\": \"0.00\",\n  \"gross_amount\": 1000.0,\n  \"tds_amount\": \"0.00\",\n  \"notes\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "List Purchase Bills",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/purchase/bills",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "purchase",
+            "bills"
+          ],
+          "query": [
+            {
+              "key": "party_id",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "category",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /accounts/purchase/bills]"
+      },
+      "response": []
+    },
+    {
+      "name": "Create Payment Voucher",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/purchase/payments",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "purchase",
+            "payments"
+          ]
+        },
+        "description": "[POST /accounts/purchase/payments]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"payment_date\": \"2026-12-18\",\n  \"payment_category\": \"sample\",\n  \"party_id\": 1,\n  \"purchase_bill_id\": 1,\n  \"payment_mode\": \"CASH\",\n  \"bank_account_id\": 1,\n  \"amount\": 1000.0,\n  \"utr_number\": \"sample\",\n  \"beneficiary_account_no\": \"sample\",\n  \"beneficiary_ifsc\": \"SBIN0001234\",\n  \"transfer_date\": \"2026-12-18\",\n  \"bank_status\": \"sample\",\n  \"notes\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "List Payment Vouchers",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/purchase/payments",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "purchase",
+            "payments"
+          ],
+          "query": [
+            {
+              "key": "category",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "party_id",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /accounts/purchase/payments]"
+      },
+      "response": []
+    },
+    {
+      "name": "List Rtgs Neft Records",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/purchase/rtgs-neft",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "purchase",
+            "rtgs-neft"
+          ],
+          "query": [
+            {
+              "key": "party_id",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "bank_status",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /accounts/purchase/rtgs-neft]"
+      },
+      "response": []
+    },
+    {
+      "name": "List Pending Payables",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/purchase/pending-payables",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "purchase",
+            "pending-payables"
+          ],
+          "query": [
+            {
+              "key": "category",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /accounts/purchase/pending-payables]"
+      },
+      "response": []
+    },
+    {
+      "name": "Get Purchase Ledger",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/purchase/ledger/{{party_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "purchase",
+            "ledger",
+            "{{party_id}}"
+          ]
+        },
+        "description": "[GET /accounts/purchase/ledger/{party_id}]"
+      },
+      "response": []
+    },
+    {
+      "name": "Create Sales Invoice",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/sales/invoices",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "sales",
+            "invoices"
+          ]
+        },
+        "description": "[POST /accounts/sales/invoices]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"invoice_date\": \"2026-12-18\",\n  \"due_date\": \"2026-12-18\",\n  \"buyer_id\": 1,\n  \"item_name\": \"Sample Name\",\n  \"bags_count\": 0,\n  \"weight_kg\": 500.0,\n  \"rate_per_kg\": 50.0,\n  \"gst_amount\": \"0.00\",\n  \"notes\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "List Sales Invoices",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/sales/invoices",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "sales",
+            "invoices"
+          ],
+          "query": [
+            {
+              "key": "buyer_id",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /accounts/sales/invoices]"
+      },
+      "response": []
+    },
+    {
+      "name": "Create Receipt Voucher",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/sales/receipts",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "sales",
+            "receipts"
+          ]
+        },
+        "description": "[POST /accounts/sales/receipts]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"receipt_date\": \"2026-12-18\",\n  \"buyer_id\": 1,\n  \"payment_mode\": \"CASH\",\n  \"bank_account_id\": 1,\n  \"amount\": 1000.0,\n  \"utr_number\": \"sample\",\n  \"sales_invoice_id\": 1,\n  \"notes\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "List Receipt Vouchers",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/sales/receipts",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "sales",
+            "receipts"
+          ],
+          "query": [
+            {
+              "key": "buyer_id",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /accounts/sales/receipts]"
+      },
+      "response": []
+    },
+    {
+      "name": "Settle Sales",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/sales/settle",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "sales",
+            "settle"
+          ]
+        },
+        "description": "[POST /accounts/sales/settle]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"receipt_voucher_id\": 1,\n  \"sales_invoice_id\": 1,\n  \"settled_amount\": 1000.0,\n  \"settled_date\": \"2026-12-18\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "List Receivables",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/sales/receivables",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "sales",
+            "receivables"
+          ],
+          "query": [
+            {
+              "key": "buyer_id",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /accounts/sales/receivables]"
+      },
+      "response": []
+    },
+    {
+      "name": "List Overdue Invoices",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/sales/overdue",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "sales",
+            "overdue"
+          ],
+          "query": [
+            {
+              "key": "buyer_id",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /accounts/sales/overdue]"
+      },
+      "response": []
+    },
+    {
+      "name": "Get Buyer Ledger",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/sales/ledger/{{buyer_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "sales",
+            "ledger",
+            "{{buyer_id}}"
+          ]
+        },
+        "description": "[GET /accounts/sales/ledger/{buyer_id}]"
+      },
+      "response": []
+    },
+    {
+      "name": "List Petty Cash",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/general/petty-cash",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "general",
+            "petty-cash"
+          ]
+        },
+        "description": "[GET /accounts/general/petty-cash]"
+      },
+      "response": []
+    },
+    {
+      "name": "Create Petty Cash",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/general/petty-cash",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "general",
+            "petty-cash"
+          ]
+        },
+        "description": "[POST /accounts/general/petty-cash]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"entry_date\": \"2026-12-18\",\n  \"entry_type\": \"sample\",\n  \"source_mode\": \"CASH\",\n  \"bank_account_id\": 1,\n  \"amount\": 1000.0,\n  \"paid_to\": \"sample\",\n  \"description\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "List Counter Sales",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/general/counter-sales",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "general",
+            "counter-sales"
+          ]
+        },
+        "description": "[GET /accounts/general/counter-sales]"
+      },
+      "response": []
+    },
+    {
+      "name": "Create Counter Sale",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/general/counter-sales",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "general",
+            "counter-sales"
+          ]
+        },
+        "description": "[POST /accounts/general/counter-sales]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"sale_date\": \"2026-12-18\",\n  \"customer_name\": \"Sample Name\",\n  \"customer_phone\": \"9876543210\",\n  \"item_name\": \"Sample Name\",\n  \"bags_count\": 0,\n  \"weight_kg\": 500.0,\n  \"rate_per_kg\": 50.0,\n  \"payment_mode\": \"CASH\",\n  \"bank_account_id\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Create Bank Transaction",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/general/bank-transactions",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "general",
+            "bank-transactions"
+          ]
+        },
+        "description": "[POST /accounts/general/bank-transactions]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"txn_date\": \"2026-12-18\",\n  \"txn_type\": \"sample\",\n  \"bank_account_id\": 1,\n  \"amount\": 1000.0,\n  \"reference_no\": \"sample\",\n  \"description\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "List Bank Transactions",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/general/bank-transactions",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "general",
+            "bank-transactions"
+          ],
+          "query": [
+            {
+              "key": "bank_account_id",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "txn_type",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /accounts/general/bank-transactions]"
+      },
+      "response": []
+    },
+    {
+      "name": "List Reconciliation",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/general/reconciliation",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "general",
+            "reconciliation"
+          ],
+          "query": [
+            {
+              "key": "bank_account_id",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "reconciled_only",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /accounts/general/reconciliation]"
+      },
+      "response": []
+    },
+    {
+      "name": "Reconcile Record",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/general/reconcile",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "general",
+            "reconcile"
+          ]
+        },
+        "description": "[POST /accounts/general/reconcile]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"record_type\": \"sample\",\n  \"record_id\": 1,\n  \"reconciled_date\": \"2026-12-18\",\n  \"bank_statement_ref\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Create Expense",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/general/expenses",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "general",
+            "expenses"
+          ]
+        },
+        "description": "[POST /accounts/general/expenses]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"expense_date\": \"2026-12-18\",\n  \"category\": \"sample\",\n  \"vendor_name\": \"Sample Name\",\n  \"bill_reference\": \"sample\",\n  \"attendance_statement_id\": 1,\n  \"amount\": 1000.0,\n  \"payment_mode\": \"CASH\",\n  \"bank_account_id\": 1,\n  \"description\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "List Expenses",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/general/expenses",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "general",
+            "expenses"
+          ],
+          "query": [
+            {
+              "key": "category",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /accounts/general/expenses]"
+      },
+      "response": []
+    },
+    {
+      "name": "Get Stock Summary",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/reports/stock-summary",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "reports",
+            "stock-summary"
+          ]
+        },
+        "description": "[GET /accounts/reports/stock-summary]"
+      },
+      "response": []
+    },
+    {
+      "name": "Get Day Book",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/reports/day-book",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "reports",
+            "day-book"
+          ],
+          "query": [
+            {
+              "key": "from_date",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "to_date",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /accounts/reports/day-book]"
+      },
+      "response": []
+    },
+    {
+      "name": "Get Trial Balance",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/reports/trial-balance",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "reports",
+            "trial-balance"
+          ],
+          "query": [
+            {
+              "key": "as_of_date",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /accounts/reports/trial-balance]"
+      },
+      "response": []
+    },
+    {
+      "name": "Get Profit And Loss",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/accounts/reports/profit-and-loss",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "accounts",
+            "reports",
+            "profit-and-loss"
+          ],
+          "query": [
+            {
+              "key": "from_date",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "to_date",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /accounts/reports/profit-and-loss]"
+      },
+      "response": []
+    }
+  ]
+}

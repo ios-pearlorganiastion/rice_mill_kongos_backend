@@ -1,0 +1,238 @@
+{
+  "info": {
+    "name": "Kongos CRM - 01. Auth",
+    "_postman_id": "c0000000-0000-4000-8000-000000000001",
+    "description": "Module collection for 'Auth' (3 endpoints). Import 00_Kongos_CRM.postman_environment.json to share {access_token} across all collections.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "login_email",
+      "value": "gaurav-saini@pearlorganisation.com"
+    },
+    {
+      "key": "login_password",
+      "value": "12345678"
+    },
+    {
+      "key": "email_otp",
+      "value": ""
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    },
+    {
+      "key": "user_id",
+      "value": "1"
+    },
+    {
+      "key": "party_id",
+      "value": "1"
+    },
+    {
+      "key": "buyer_id",
+      "value": "1"
+    },
+    {
+      "key": "bank_account_id",
+      "value": "1"
+    },
+    {
+      "key": "token",
+      "value": "1"
+    },
+    {
+      "key": "inward_id",
+      "value": "1"
+    },
+    {
+      "key": "invoice_id",
+      "value": "1"
+    },
+    {
+      "key": "dept_id",
+      "value": "1"
+    },
+    {
+      "key": "desg_id",
+      "value": "1"
+    },
+    {
+      "key": "shift_id",
+      "value": "1"
+    },
+    {
+      "key": "assignment_id",
+      "value": "1"
+    },
+    {
+      "key": "record_id",
+      "value": "1"
+    },
+    {
+      "key": "statement_id",
+      "value": "1"
+    },
+    {
+      "key": "appointment_id",
+      "value": "1"
+    },
+    {
+      "key": "topic_id",
+      "value": "1"
+    },
+    {
+      "key": "godown_id",
+      "value": "1"
+    },
+    {
+      "key": "batch_id",
+      "value": "1"
+    },
+    {
+      "key": "dispatch_id",
+      "value": "1"
+    },
+    {
+      "key": "qc_id",
+      "value": "1"
+    },
+    {
+      "key": "standard_id",
+      "value": "1"
+    },
+    {
+      "key": "item_id",
+      "value": "1"
+    },
+    {
+      "key": "id",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "Login with Email & Password (Sends 6-digit OTP to Email)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/auth/login",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "auth",
+            "login"
+          ]
+        },
+        "description": "[POST /auth/login]\nValidates email and password across all mill roles. Upon verification, generates a 6-digit random OTP and dispatches it to user's email via Brevo SMTP.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{login_email}}\",\n  \"password\": \"{{login_password}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const r = pm.response.json();",
+              "if (r.email) { pm.environment.set('login_email', r.email); pm.collectionVariables.set('login_email', r.email); }",
+              "if (r.otp) { pm.environment.set('email_otp', r.otp); pm.collectionVariables.set('email_otp', r.otp); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify Email or Mobile OTP & Issue Access Token (All Roles)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/auth/verify-otp",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "auth",
+            "verify-otp"
+          ]
+        },
+        "description": "[POST /auth/verify-otp]\nVerifies the 6-digit OTP submitted by user and generates the JWT access token upon successful authentication.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{login_email}}\",\n  \"otp\": \"{{email_otp}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const r = pm.response.json();",
+              "if (r.access_token) { pm.environment.set('access_token', r.access_token); pm.collectionVariables.set('access_token', r.access_token); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Me",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/auth/me",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "auth",
+            "me"
+          ]
+        },
+        "description": "[GET /auth/me]"
+      },
+      "response": []
+    }
+  ]
+}

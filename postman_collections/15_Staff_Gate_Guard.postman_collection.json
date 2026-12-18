@@ -1,0 +1,823 @@
+{
+  "info": {
+    "name": "Kongos CRM - 15. Staff - Gate Guard",
+    "_postman_id": "c0000000-0000-4000-8000-000000000015",
+    "description": "Module collection for 'Staff - Gate Guard' (19 endpoints). Import 00_Kongos_CRM.postman_environment.json to share {access_token} across all collections.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "login_email",
+      "value": "gaurav-saini@pearlorganisation.com"
+    },
+    {
+      "key": "login_password",
+      "value": "12345678"
+    },
+    {
+      "key": "email_otp",
+      "value": ""
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    },
+    {
+      "key": "user_id",
+      "value": "1"
+    },
+    {
+      "key": "party_id",
+      "value": "1"
+    },
+    {
+      "key": "buyer_id",
+      "value": "1"
+    },
+    {
+      "key": "bank_account_id",
+      "value": "1"
+    },
+    {
+      "key": "token",
+      "value": "1"
+    },
+    {
+      "key": "inward_id",
+      "value": "1"
+    },
+    {
+      "key": "invoice_id",
+      "value": "1"
+    },
+    {
+      "key": "dept_id",
+      "value": "1"
+    },
+    {
+      "key": "desg_id",
+      "value": "1"
+    },
+    {
+      "key": "shift_id",
+      "value": "1"
+    },
+    {
+      "key": "assignment_id",
+      "value": "1"
+    },
+    {
+      "key": "record_id",
+      "value": "1"
+    },
+    {
+      "key": "statement_id",
+      "value": "1"
+    },
+    {
+      "key": "appointment_id",
+      "value": "1"
+    },
+    {
+      "key": "topic_id",
+      "value": "1"
+    },
+    {
+      "key": "godown_id",
+      "value": "1"
+    },
+    {
+      "key": "batch_id",
+      "value": "1"
+    },
+    {
+      "key": "dispatch_id",
+      "value": "1"
+    },
+    {
+      "key": "qc_id",
+      "value": "1"
+    },
+    {
+      "key": "standard_id",
+      "value": "1"
+    },
+    {
+      "key": "item_id",
+      "value": "1"
+    },
+    {
+      "key": "id",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "Get Gate Guard Dashboard",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/gate_guard/dashboard",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "gate_guard",
+            "dashboard"
+          ],
+          "query": [
+            {
+              "key": "date",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /staff/gate_guard/dashboard]\nGate Guard Dashboard:\nReturns total truck entries completed by Gate Guard, today's counts, personal counts,\npending gate verification queue, inside-mill active trucks, procurement channel breakdown,\ntotal gross weight verified today, and recent gate entries."
+      },
+      "response": []
+    },
+    {
+      "name": "Verify Gate Entry",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/gate_guard/inward/verify-entry",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "gate_guard",
+            "inward",
+            "verify-entry"
+          ]
+        },
+        "description": "[POST /staff/gate_guard/inward/verify-entry]\nStep 2: Gate Guard enters vehicle number to verify against Weighbridge registration.\nRejects unregistered vehicles.\nUpdates status to GATE_ENTRY_COMPLETED with entry timestamp.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"vehicle_number\": \"sample\",\n  \"gate_token\": \"sample\",\n  \"remarks\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Edit Gate Entry",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/gate_guard/inward/entry/{{identifier}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "gate_guard",
+            "inward",
+            "entry",
+            "{{identifier}}"
+          ]
+        },
+        "description": "[PATCH /staff/gate_guard/inward/entry/{identifier}]\nEdit Gate Guard entry verification details (driver, mobile, transporter, challan, time, remarks).\nAllowed ONLY while status is 'GATE_ENTRY_COMPLETED' (or legacy 'REGISTERED').",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"driver_name\": \"Sample Name\",\n  \"driver_mobile\": \"9876543210\",\n  \"transporter_name\": \"Sample Name\",\n  \"challan_number\": \"sample\",\n  \"gate_entry_date_time\": \"2026-12-18\",\n  \"remarks\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Delete Gate Entry",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/gate_guard/inward/entry/{{identifier}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "gate_guard",
+            "inward",
+            "entry",
+            "{{identifier}}"
+          ],
+          "query": [
+            {
+              "key": "permanent",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[DELETE /staff/gate_guard/inward/entry/{identifier}]\nDelete or revert a Gate Guard entry.\nAllowed ONLY while status is 'GATE_ENTRY_COMPLETED' (or legacy 'REGISTERED'/'CANCELLED')."
+      },
+      "response": []
+    },
+    {
+      "name": "Create Inward Entry",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/gate_guard/inward",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "gate_guard",
+            "inward"
+          ]
+        },
+        "description": "[POST /staff/gate_guard/inward]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"procurement_channel\": \"Government Tender\",\n  \"mandi_name\": \"Sample Name\",\n  \"tender_number\": \"sample\",\n  \"unit_price\": 1000.0,\n  \"vehicle_number\": \"sample\",\n  \"driver_name\": \"Driver\",\n  \"driver_mobile\": \"9876543210\",\n  \"transporter_name\": \"Sample Name\",\n  \"material_type\": \"Paddy\",\n  \"material_type_other\": \"sample\",\n  \"source_type\": \"Supplier\",\n  \"source_name\": \"Sample Name\",\n  \"source_location\": \"sample\",\n  \"reference_number\": \"sample\",\n  \"challan_number\": \"sample\",\n  \"expected_quantity\": 1000.0,\n  \"expected_quantity_unit\": \"Quintals\",\n  \"expected_bags\": 1,\n  \"arrival_date_time\": \"2026-12-18\",\n  \"remarks\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "List Inward Entries",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/gate_guard/inward",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "gate_guard",
+            "inward"
+          ],
+          "query": [
+            {
+              "key": "status",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "material_type",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "search",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "start_date",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "end_date",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "skip",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /staff/gate_guard/inward]"
+      },
+      "response": []
+    },
+    {
+      "name": "Get Gate Pass",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/gate_guard/inward/{{token_or_id}}/gate-pass",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "gate_guard",
+            "inward",
+            "{{token_or_id}}",
+            "gate-pass"
+          ]
+        },
+        "description": "[GET /staff/gate_guard/inward/{token_or_id}/gate-pass]"
+      },
+      "response": []
+    },
+    {
+      "name": "Get Barcode Image",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/gate_guard/inward/{{token_or_id}}/barcode",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "gate_guard",
+            "inward",
+            "{{token_or_id}}",
+            "barcode"
+          ]
+        },
+        "description": "[GET /staff/gate_guard/inward/{token_or_id}/barcode]\nReturns the visual Code 128 barcode as an SVG image.\nCan be used directly in HTML <img src=\"...\"> tags."
+      },
+      "response": []
+    },
+    {
+      "name": "Get Inward Entry",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/gate_guard/inward/{{token_or_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "gate_guard",
+            "inward",
+            "{{token_or_id}}"
+          ]
+        },
+        "description": "[GET /staff/gate_guard/inward/{token_or_id}]"
+      },
+      "response": []
+    },
+    {
+      "name": "Update Inward Entry",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/gate_guard/inward/{{entry_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "gate_guard",
+            "inward",
+            "{{entry_id}}"
+          ]
+        },
+        "description": "[PATCH /staff/gate_guard/inward/{entry_id}]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"procurement_channel\": \"Government Tender\",\n  \"mandi_name\": \"Sample Name\",\n  \"tender_number\": \"sample\",\n  \"unit_price\": 1000.0,\n  \"vehicle_number\": \"sample\",\n  \"driver_name\": \"Sample Name\",\n  \"driver_mobile\": \"9876543210\",\n  \"transporter_name\": \"Sample Name\",\n  \"material_type\": \"Paddy\",\n  \"material_type_other\": \"sample\",\n  \"source_type\": \"Farmer\",\n  \"source_name\": \"Sample Name\",\n  \"source_location\": \"sample\",\n  \"reference_number\": \"sample\",\n  \"challan_number\": \"sample\",\n  \"expected_quantity\": 1000.0,\n  \"expected_quantity_unit\": \"Quintals\",\n  \"expected_bags\": 1,\n  \"remarks\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Delete Inward Entry",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/gate_guard/inward/{{entry_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "gate_guard",
+            "inward",
+            "{{entry_id}}"
+          ]
+        },
+        "description": "[DELETE /staff/gate_guard/inward/{entry_id}]"
+      },
+      "response": []
+    },
+    {
+      "name": "Cancel Inward Entry",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/gate_guard/inward/{{entry_id}}/cancel",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "gate_guard",
+            "inward",
+            "{{entry_id}}",
+            "cancel"
+          ]
+        },
+        "description": "[POST /staff/gate_guard/inward/{entry_id}/cancel]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Register",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/gate_guard/register",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "gate_guard",
+            "register"
+          ]
+        },
+        "description": "[POST /staff/gate_guard/register]",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "name",
+              "value": "Sample Name",
+              "type": "text"
+            },
+            {
+              "key": "mobile",
+              "value": "9876543210",
+              "type": "text"
+            },
+            {
+              "key": "address",
+              "value": "sample",
+              "type": "text"
+            },
+            {
+              "key": "email",
+              "value": "user@kongos.com",
+              "type": "text"
+            },
+            {
+              "key": "profile_pic",
+              "value": "sample",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Me",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/gate_guard/me",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "gate_guard",
+            "me"
+          ]
+        },
+        "description": "[GET /staff/gate_guard/me]"
+      },
+      "response": []
+    },
+    {
+      "name": "List All",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/gate_guard",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "gate_guard"
+          ]
+        },
+        "description": "[GET /staff/gate_guard]"
+      },
+      "response": []
+    },
+    {
+      "name": "Get One",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/gate_guard/{{user_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "gate_guard",
+            "{{user_id}}"
+          ]
+        },
+        "description": "[GET /staff/gate_guard/{user_id}]"
+      },
+      "response": []
+    },
+    {
+      "name": "Update",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/gate_guard/{{user_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "gate_guard",
+            "{{user_id}}"
+          ]
+        },
+        "description": "[PATCH /staff/gate_guard/{user_id}]",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "name",
+              "value": "Sample Name",
+              "type": "text"
+            },
+            {
+              "key": "email",
+              "value": "user@kongos.com",
+              "type": "text"
+            },
+            {
+              "key": "mobile",
+              "value": "9876543210",
+              "type": "text"
+            },
+            {
+              "key": "address",
+              "value": "sample",
+              "type": "text"
+            },
+            {
+              "key": "profile_pic",
+              "value": "sample",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Remove",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/gate_guard/{{user_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "gate_guard",
+            "{{user_id}}"
+          ]
+        },
+        "description": "[DELETE /staff/gate_guard/{user_id}]"
+      },
+      "response": []
+    },
+    {
+      "name": "Set Status",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/gate_guard/{{user_id}}/status",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "gate_guard",
+            "{{user_id}}",
+            "status"
+          ]
+        },
+        "description": "[PATCH /staff/gate_guard/{user_id}/status]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"is_active\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    }
+  ]
+}

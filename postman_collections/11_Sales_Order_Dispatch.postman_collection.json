@@ -1,0 +1,335 @@
+{
+  "info": {
+    "name": "Kongos CRM - 11. Sales Order & Dispatch",
+    "_postman_id": "c0000000-0000-4000-8000-000000000011",
+    "description": "Module collection for 'Sales Order & Dispatch' (6 endpoints). Import 00_Kongos_CRM.postman_environment.json to share {access_token} across all collections.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "login_email",
+      "value": "gaurav-saini@pearlorganisation.com"
+    },
+    {
+      "key": "login_password",
+      "value": "12345678"
+    },
+    {
+      "key": "email_otp",
+      "value": ""
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    },
+    {
+      "key": "user_id",
+      "value": "1"
+    },
+    {
+      "key": "party_id",
+      "value": "1"
+    },
+    {
+      "key": "buyer_id",
+      "value": "1"
+    },
+    {
+      "key": "bank_account_id",
+      "value": "1"
+    },
+    {
+      "key": "token",
+      "value": "1"
+    },
+    {
+      "key": "inward_id",
+      "value": "1"
+    },
+    {
+      "key": "invoice_id",
+      "value": "1"
+    },
+    {
+      "key": "dept_id",
+      "value": "1"
+    },
+    {
+      "key": "desg_id",
+      "value": "1"
+    },
+    {
+      "key": "shift_id",
+      "value": "1"
+    },
+    {
+      "key": "assignment_id",
+      "value": "1"
+    },
+    {
+      "key": "record_id",
+      "value": "1"
+    },
+    {
+      "key": "statement_id",
+      "value": "1"
+    },
+    {
+      "key": "appointment_id",
+      "value": "1"
+    },
+    {
+      "key": "topic_id",
+      "value": "1"
+    },
+    {
+      "key": "godown_id",
+      "value": "1"
+    },
+    {
+      "key": "batch_id",
+      "value": "1"
+    },
+    {
+      "key": "dispatch_id",
+      "value": "1"
+    },
+    {
+      "key": "qc_id",
+      "value": "1"
+    },
+    {
+      "key": "standard_id",
+      "value": "1"
+    },
+    {
+      "key": "item_id",
+      "value": "1"
+    },
+    {
+      "key": "id",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "Create Sales Order",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/dispatch/orders",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "dispatch",
+            "orders"
+          ]
+        },
+        "description": "[POST /dispatch/orders]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"order_date\": \"2026-12-18\",\n  \"expected_dispatch_date\": \"2026-12-18\",\n  \"buyer_id\": 1,\n  \"items\": [\n    {\n      \"finished_goods_id\": 1,\n      \"ordered_bags\": 0,\n      \"ordered_kg\": 500.0,\n      \"rate_per_kg\": 50.0,\n      \"gst_percent\": \"0.00\"\n    }\n  ],\n  \"notes\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "List Sales Orders",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/dispatch/orders",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "dispatch",
+            "orders"
+          ],
+          "query": [
+            {
+              "key": "buyer_id",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "status",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /dispatch/orders]"
+      },
+      "response": []
+    },
+    {
+      "name": "Create Dispatch",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/dispatch/dispatches",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "dispatch",
+            "dispatches"
+          ]
+        },
+        "description": "[POST /dispatch/dispatches]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"dispatch_date\": \"2026-12-18\",\n  \"sales_order_id\": 1,\n  \"vehicle_number\": \"sample\",\n  \"driver_name\": \"Sample Name\",\n  \"driver_phone\": \"9876543210\",\n  \"transporter_name\": \"Sample Name\",\n  \"notes\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "List Dispatches",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/dispatch/dispatches",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "dispatch",
+            "dispatches"
+          ],
+          "query": [
+            {
+              "key": "status",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /dispatch/dispatches]"
+      },
+      "response": []
+    },
+    {
+      "name": "Update Weighment Lr",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/dispatch/dispatches/{{dispatch_id}}/weighment-lr",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "dispatch",
+            "dispatches",
+            "{{dispatch_id}}",
+            "weighment-lr"
+          ]
+        },
+        "description": "[PATCH /dispatch/dispatches/{dispatch_id}/weighment-lr]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"tare_weight_kg\": 500.0,\n  \"gross_weight_kg\": 500.0,\n  \"lr_number\": \"sample\",\n  \"lr_date\": \"2026-12-18\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Finalize Dispatch",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/dispatch/dispatches/{{dispatch_id}}/finalize",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "dispatch",
+            "dispatches",
+            "{{dispatch_id}}",
+            "finalize"
+          ]
+        },
+        "description": "[POST /dispatch/dispatches/{dispatch_id}/finalize]"
+      },
+      "response": []
+    }
+  ]
+}

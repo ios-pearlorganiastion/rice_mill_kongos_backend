@@ -1,0 +1,1070 @@
+{
+  "info": {
+    "name": "Kongos CRM - 17. Staff - HR",
+    "_postman_id": "c0000000-0000-4000-8000-000000000017",
+    "description": "Module collection for 'Staff - HR' (22 endpoints). Import 00_Kongos_CRM.postman_environment.json to share {access_token} across all collections.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "login_email",
+      "value": "gaurav-saini@pearlorganisation.com"
+    },
+    {
+      "key": "login_password",
+      "value": "12345678"
+    },
+    {
+      "key": "email_otp",
+      "value": ""
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    },
+    {
+      "key": "user_id",
+      "value": "1"
+    },
+    {
+      "key": "party_id",
+      "value": "1"
+    },
+    {
+      "key": "buyer_id",
+      "value": "1"
+    },
+    {
+      "key": "bank_account_id",
+      "value": "1"
+    },
+    {
+      "key": "token",
+      "value": "1"
+    },
+    {
+      "key": "inward_id",
+      "value": "1"
+    },
+    {
+      "key": "invoice_id",
+      "value": "1"
+    },
+    {
+      "key": "dept_id",
+      "value": "1"
+    },
+    {
+      "key": "desg_id",
+      "value": "1"
+    },
+    {
+      "key": "shift_id",
+      "value": "1"
+    },
+    {
+      "key": "assignment_id",
+      "value": "1"
+    },
+    {
+      "key": "record_id",
+      "value": "1"
+    },
+    {
+      "key": "statement_id",
+      "value": "1"
+    },
+    {
+      "key": "appointment_id",
+      "value": "1"
+    },
+    {
+      "key": "topic_id",
+      "value": "1"
+    },
+    {
+      "key": "godown_id",
+      "value": "1"
+    },
+    {
+      "key": "batch_id",
+      "value": "1"
+    },
+    {
+      "key": "dispatch_id",
+      "value": "1"
+    },
+    {
+      "key": "qc_id",
+      "value": "1"
+    },
+    {
+      "key": "standard_id",
+      "value": "1"
+    },
+    {
+      "key": "item_id",
+      "value": "1"
+    },
+    {
+      "key": "id",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "Hire Employee",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/hr/hire",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "hr",
+            "hire"
+          ]
+        },
+        "description": "[POST /staff/hr/hire]\nCentralized hiring endpoint for HR/Owner/Admin (Multipart Form).\nAuto-provisions user account, role profile, KYC images (Cloudinary), and bank details.",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "role",
+              "value": "sample",
+              "type": "text"
+            },
+            {
+              "key": "name",
+              "value": "Sample Name",
+              "type": "text"
+            },
+            {
+              "key": "mobile",
+              "value": "9876543210",
+              "type": "text"
+            },
+            {
+              "key": "address",
+              "value": "sample",
+              "type": "text"
+            },
+            {
+              "key": "email",
+              "value": "user@kongos.com",
+              "type": "text"
+            },
+            {
+              "key": "password",
+              "value": "12345678",
+              "type": "text"
+            },
+            {
+              "key": "bank_name",
+              "value": "Sample Name",
+              "type": "text"
+            },
+            {
+              "key": "account_number",
+              "value": "sample",
+              "type": "text"
+            },
+            {
+              "key": "ifsc_code",
+              "value": "SBIN0001234",
+              "type": "text"
+            },
+            {
+              "key": "department_id",
+              "value": "1",
+              "type": "text"
+            },
+            {
+              "key": "designation_id",
+              "value": "1",
+              "type": "text"
+            },
+            {
+              "key": "profile_pic",
+              "value": "sample",
+              "type": "text"
+            },
+            {
+              "key": "aadhar_image",
+              "value": "sample",
+              "type": "text"
+            },
+            {
+              "key": "pan_card_image",
+              "value": "sample",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Hire Employee Json",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/hr/hire-json",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "hr",
+            "hire-json"
+          ]
+        },
+        "description": "[POST /staff/hr/hire-json]\nCentralized hiring endpoint for HR/Owner/Admin (JSON payload).",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"role\": \"sample\",\n  \"name\": \"Sample Name\",\n  \"mobile\": \"9876543210\",\n  \"address\": \"sample\",\n  \"email\": \"user@kongos.com\",\n  \"password\": \"12345678\",\n  \"profile_pic\": \"sample\",\n  \"aadhar_image\": \"sample\",\n  \"pan_card_image\": \"sample\",\n  \"bank_name\": \"Sample Name\",\n  \"account_number\": \"sample\",\n  \"ifsc_code\": \"SBIN0001234\",\n  \"department_id\": 1,\n  \"designation_id\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "List All Employees",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/hr/all",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "hr",
+            "all"
+          ],
+          "query": [
+            {
+              "key": "role",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "is_active",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "search",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "department_id",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "designation_id",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "skip",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /staff/hr/all]\nMaster list of all staff across all departments for HR management."
+      },
+      "response": []
+    },
+    {
+      "name": "List Departments",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/hr/departments",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "hr",
+            "departments"
+          ],
+          "query": [
+            {
+              "key": "active_only",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /staff/hr/departments]"
+      },
+      "response": []
+    },
+    {
+      "name": "Create Department",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/hr/departments",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "hr",
+            "departments"
+          ]
+        },
+        "description": "[POST /staff/hr/departments]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Sample Name\",\n  \"code\": \"sample\",\n  \"description\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Update Department",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/hr/departments/{{dept_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "hr",
+            "departments",
+            "{{dept_id}}"
+          ]
+        },
+        "description": "[PATCH /staff/hr/departments/{dept_id}]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Sample Name\",\n  \"code\": \"sample\",\n  \"description\": \"sample\",\n  \"is_active\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Delete Department",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/hr/departments/{{dept_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "hr",
+            "departments",
+            "{{dept_id}}"
+          ]
+        },
+        "description": "[DELETE /staff/hr/departments/{dept_id}]"
+      },
+      "response": []
+    },
+    {
+      "name": "List Designations",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/hr/designations",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "hr",
+            "designations"
+          ],
+          "query": [
+            {
+              "key": "department_id",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "active_only",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /staff/hr/designations]"
+      },
+      "response": []
+    },
+    {
+      "name": "Create Designation",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/hr/designations",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "hr",
+            "designations"
+          ]
+        },
+        "description": "[POST /staff/hr/designations]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Sample Name\",\n  \"code\": \"sample\",\n  \"department_id\": 1,\n  \"description\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Update Designation",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/hr/designations/{{desg_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "hr",
+            "designations",
+            "{{desg_id}}"
+          ]
+        },
+        "description": "[PATCH /staff/hr/designations/{desg_id}]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Sample Name\",\n  \"code\": \"sample\",\n  \"department_id\": 1,\n  \"description\": \"sample\",\n  \"is_active\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Delete Designation",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/hr/designations/{{desg_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "hr",
+            "designations",
+            "{{desg_id}}"
+          ]
+        },
+        "description": "[DELETE /staff/hr/designations/{desg_id}]"
+      },
+      "response": []
+    },
+    {
+      "name": "Toggle Staff Status",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/hr/status/{{user_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "hr",
+            "status",
+            "{{user_id}}"
+          ]
+        },
+        "description": "[PATCH /staff/hr/status/{user_id}]\nUniversal Single Status Toggle (Kill-Switch) for HR, Admin, and Owner.\nActivates or deactivates any staff member across all 8 mill roles by user_id.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"is_active\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Register",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/hr/register",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "hr",
+            "register"
+          ]
+        },
+        "description": "[POST /staff/hr/register]",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "name",
+              "value": "Sample Name",
+              "type": "text"
+            },
+            {
+              "key": "mobile",
+              "value": "9876543210",
+              "type": "text"
+            },
+            {
+              "key": "address",
+              "value": "sample",
+              "type": "text"
+            },
+            {
+              "key": "email",
+              "value": "user@kongos.com",
+              "type": "text"
+            },
+            {
+              "key": "profile_pic",
+              "value": "sample",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Me",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/hr/me",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "hr",
+            "me"
+          ]
+        },
+        "description": "[GET /staff/hr/me]"
+      },
+      "response": []
+    },
+    {
+      "name": "List All",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/hr",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "hr"
+          ]
+        },
+        "description": "[GET /staff/hr]"
+      },
+      "response": []
+    },
+    {
+      "name": "Get One",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/hr/{{user_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "hr",
+            "{{user_id}}"
+          ]
+        },
+        "description": "[GET /staff/hr/{user_id}]\nUniversal Get Staff by ID.\nFetches full profile details for any employee across all 8 mill roles."
+      },
+      "response": []
+    },
+    {
+      "name": "Update Staff Json",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/hr/{{user_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "hr",
+            "{{user_id}}"
+          ]
+        },
+        "description": "[PATCH /staff/hr/{user_id}]\nUniversal Update Staff (JSON payload).\nUpdates name, mobile, email, address, password, KYC images (Cloudinary), or bank details.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Sample Name\",\n  \"email\": \"user@kongos.com\",\n  \"mobile\": \"9876543210\",\n  \"address\": \"sample\",\n  \"password\": \"12345678\",\n  \"profile_pic\": \"sample\",\n  \"aadhar_image\": \"sample\",\n  \"pan_card_image\": \"sample\",\n  \"bank_name\": \"Sample Name\",\n  \"account_number\": \"sample\",\n  \"ifsc_code\": \"SBIN0001234\",\n  \"department_id\": 1,\n  \"designation_id\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Update Staff Put",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/hr/{{user_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "hr",
+            "{{user_id}}"
+          ]
+        },
+        "description": "[PUT /staff/hr/{user_id}]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Sample Name\",\n  \"email\": \"user@kongos.com\",\n  \"mobile\": \"9876543210\",\n  \"address\": \"sample\",\n  \"password\": \"12345678\",\n  \"profile_pic\": \"sample\",\n  \"aadhar_image\": \"sample\",\n  \"pan_card_image\": \"sample\",\n  \"bank_name\": \"Sample Name\",\n  \"account_number\": \"sample\",\n  \"ifsc_code\": \"SBIN0001234\",\n  \"department_id\": 1,\n  \"designation_id\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Remove",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/hr/{{user_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "hr",
+            "{{user_id}}"
+          ]
+        },
+        "description": "[DELETE /staff/hr/{user_id}]\nUniversal Delete Staff for HR, Admin, and Owner.\nSoft-deletes employee across any mill role and revokes access."
+      },
+      "response": []
+    },
+    {
+      "name": "Update Staff Form",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/hr/{{user_id}}/form",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "hr",
+            "{{user_id}}",
+            "form"
+          ]
+        },
+        "description": "[PATCH /staff/hr/{user_id}/form]\nUniversal Update Staff (Multipart Form with optional profile, Aadhar, PAN photos & bank details).",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "name",
+              "value": "Sample Name",
+              "type": "text"
+            },
+            {
+              "key": "email",
+              "value": "user@kongos.com",
+              "type": "text"
+            },
+            {
+              "key": "mobile",
+              "value": "9876543210",
+              "type": "text"
+            },
+            {
+              "key": "address",
+              "value": "sample",
+              "type": "text"
+            },
+            {
+              "key": "password",
+              "value": "12345678",
+              "type": "text"
+            },
+            {
+              "key": "bank_name",
+              "value": "Sample Name",
+              "type": "text"
+            },
+            {
+              "key": "account_number",
+              "value": "sample",
+              "type": "text"
+            },
+            {
+              "key": "ifsc_code",
+              "value": "SBIN0001234",
+              "type": "text"
+            },
+            {
+              "key": "department_id",
+              "value": "1",
+              "type": "text"
+            },
+            {
+              "key": "designation_id",
+              "value": "1",
+              "type": "text"
+            },
+            {
+              "key": "profile_pic",
+              "value": "sample",
+              "type": "text"
+            },
+            {
+              "key": "aadhar_image",
+              "value": "sample",
+              "type": "text"
+            },
+            {
+              "key": "pan_card_image",
+              "value": "sample",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Map Staff Department Designation",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/hr/{{user_id}}/mapping",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "hr",
+            "{{user_id}}",
+            "mapping"
+          ]
+        },
+        "description": "[PATCH /staff/hr/{user_id}/mapping]\nQuickly assign/update Department and Designation for any staff member.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"department_id\": 1,\n  \"designation_id\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Set Status Alias",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/hr/{{user_id}}/status",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "hr",
+            "{{user_id}}",
+            "status"
+          ]
+        },
+        "description": "[PATCH /staff/hr/{user_id}/status]\nUniversal Single Status Toggle (Alias for /status/{user_id}).",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"is_active\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    }
+  ]
+}

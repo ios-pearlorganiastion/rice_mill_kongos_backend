@@ -1,0 +1,562 @@
+{
+  "info": {
+    "name": "Kongos CRM - 06. Finished Goods & Packaging",
+    "_postman_id": "c0000000-0000-4000-8000-000000000006",
+    "description": "Module collection for 'Finished Goods & Packaging' (13 endpoints). Import 00_Kongos_CRM.postman_environment.json to share {access_token} across all collections.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "login_email",
+      "value": "gaurav-saini@pearlorganisation.com"
+    },
+    {
+      "key": "login_password",
+      "value": "12345678"
+    },
+    {
+      "key": "email_otp",
+      "value": ""
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    },
+    {
+      "key": "user_id",
+      "value": "1"
+    },
+    {
+      "key": "party_id",
+      "value": "1"
+    },
+    {
+      "key": "buyer_id",
+      "value": "1"
+    },
+    {
+      "key": "bank_account_id",
+      "value": "1"
+    },
+    {
+      "key": "token",
+      "value": "1"
+    },
+    {
+      "key": "inward_id",
+      "value": "1"
+    },
+    {
+      "key": "invoice_id",
+      "value": "1"
+    },
+    {
+      "key": "dept_id",
+      "value": "1"
+    },
+    {
+      "key": "desg_id",
+      "value": "1"
+    },
+    {
+      "key": "shift_id",
+      "value": "1"
+    },
+    {
+      "key": "assignment_id",
+      "value": "1"
+    },
+    {
+      "key": "record_id",
+      "value": "1"
+    },
+    {
+      "key": "statement_id",
+      "value": "1"
+    },
+    {
+      "key": "appointment_id",
+      "value": "1"
+    },
+    {
+      "key": "topic_id",
+      "value": "1"
+    },
+    {
+      "key": "godown_id",
+      "value": "1"
+    },
+    {
+      "key": "batch_id",
+      "value": "1"
+    },
+    {
+      "key": "dispatch_id",
+      "value": "1"
+    },
+    {
+      "key": "qc_id",
+      "value": "1"
+    },
+    {
+      "key": "standard_id",
+      "value": "1"
+    },
+    {
+      "key": "item_id",
+      "value": "1"
+    },
+    {
+      "key": "id",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "List Brands",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/packaging/brands",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "packaging",
+            "brands"
+          ]
+        },
+        "description": "[GET /packaging/brands]"
+      },
+      "response": []
+    },
+    {
+      "name": "Create Brand",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/packaging/brands",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "packaging",
+            "brands"
+          ]
+        },
+        "description": "[POST /packaging/brands]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Sample Name\",\n  \"code\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "List Grades",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/packaging/grades",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "packaging",
+            "grades"
+          ]
+        },
+        "description": "[GET /packaging/grades]"
+      },
+      "response": []
+    },
+    {
+      "name": "Create Grade",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/packaging/grades",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "packaging",
+            "grades"
+          ]
+        },
+        "description": "[POST /packaging/grades]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Sample Name\",\n  \"code\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "List Packaging Types",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/packaging/types",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "packaging",
+            "types"
+          ]
+        },
+        "description": "[GET /packaging/types]"
+      },
+      "response": []
+    },
+    {
+      "name": "Create Packaging Type",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/packaging/types",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "packaging",
+            "types"
+          ]
+        },
+        "description": "[POST /packaging/types]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Sample Name\",\n  \"code\": \"sample\",\n  \"bag_weight_kg\": \"0.00\",\n  \"is_loose\": false\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "List Finished Goods",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/packaging/items",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "packaging",
+            "items"
+          ]
+        },
+        "description": "[GET /packaging/items]"
+      },
+      "response": []
+    },
+    {
+      "name": "Create Finished Goods",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/packaging/items",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "packaging",
+            "items"
+          ]
+        },
+        "description": "[POST /packaging/items]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"sku_code\": \"sample\",\n  \"name\": \"Sample Name\",\n  \"brand_id\": 1,\n  \"grade_id\": 1,\n  \"packaging_type_id\": 1,\n  \"default_rate_per_kg\": \"0.00\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Create Batch",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/packaging/batches",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "packaging",
+            "batches"
+          ]
+        },
+        "description": "[POST /packaging/batches]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"packed_date\": \"2026-12-18\",\n  \"finished_goods_id\": 1,\n  \"godown_id\": 1,\n  \"milling_batch_id\": 1,\n  \"total_bags\": 0,\n  \"net_weight_kg\": 500.0,\n  \"notes\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "List Batches",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/packaging/batches",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "packaging",
+            "batches"
+          ],
+          "query": [
+            {
+              "key": "finished_goods_id",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "available_only",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /packaging/batches]"
+      },
+      "response": []
+    },
+    {
+      "name": "Transfer Stock",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/packaging/transfer",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "packaging",
+            "transfer"
+          ]
+        },
+        "description": "[POST /packaging/transfer]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"batch_id\": 1,\n  \"target_godown_id\": 1,\n  \"bags_count\": 0,\n  \"weight_kg\": 500.0,\n  \"transfer_date\": \"2026-12-18\",\n  \"remarks\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Adjust Stock",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/packaging/adjust",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "packaging",
+            "adjust"
+          ]
+        },
+        "description": "[POST /packaging/adjust]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"batch_id\": 1,\n  \"adjustment_bags\": 0,\n  \"adjustment_kg\": 500.0,\n  \"adjustment_date\": \"2026-12-18\",\n  \"remarks\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "List Movements",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/packaging/movements",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "packaging",
+            "movements"
+          ],
+          "query": [
+            {
+              "key": "batch_id",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /packaging/movements]"
+      },
+      "response": []
+    }
+  ]
+}

@@ -1,0 +1,376 @@
+{
+  "info": {
+    "name": "Kongos CRM - 18. Staff - Packaging",
+    "_postman_id": "c0000000-0000-4000-8000-000000000018",
+    "description": "Module collection for 'Staff - Packaging' (7 endpoints). Import 00_Kongos_CRM.postman_environment.json to share {access_token} across all collections.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "login_email",
+      "value": "gaurav-saini@pearlorganisation.com"
+    },
+    {
+      "key": "login_password",
+      "value": "12345678"
+    },
+    {
+      "key": "email_otp",
+      "value": ""
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    },
+    {
+      "key": "user_id",
+      "value": "1"
+    },
+    {
+      "key": "party_id",
+      "value": "1"
+    },
+    {
+      "key": "buyer_id",
+      "value": "1"
+    },
+    {
+      "key": "bank_account_id",
+      "value": "1"
+    },
+    {
+      "key": "token",
+      "value": "1"
+    },
+    {
+      "key": "inward_id",
+      "value": "1"
+    },
+    {
+      "key": "invoice_id",
+      "value": "1"
+    },
+    {
+      "key": "dept_id",
+      "value": "1"
+    },
+    {
+      "key": "desg_id",
+      "value": "1"
+    },
+    {
+      "key": "shift_id",
+      "value": "1"
+    },
+    {
+      "key": "assignment_id",
+      "value": "1"
+    },
+    {
+      "key": "record_id",
+      "value": "1"
+    },
+    {
+      "key": "statement_id",
+      "value": "1"
+    },
+    {
+      "key": "appointment_id",
+      "value": "1"
+    },
+    {
+      "key": "topic_id",
+      "value": "1"
+    },
+    {
+      "key": "godown_id",
+      "value": "1"
+    },
+    {
+      "key": "batch_id",
+      "value": "1"
+    },
+    {
+      "key": "dispatch_id",
+      "value": "1"
+    },
+    {
+      "key": "qc_id",
+      "value": "1"
+    },
+    {
+      "key": "standard_id",
+      "value": "1"
+    },
+    {
+      "key": "item_id",
+      "value": "1"
+    },
+    {
+      "key": "id",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "Register",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/packaging/register",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "packaging",
+            "register"
+          ]
+        },
+        "description": "[POST /staff/packaging/register]",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "name",
+              "value": "Sample Name",
+              "type": "text"
+            },
+            {
+              "key": "mobile",
+              "value": "9876543210",
+              "type": "text"
+            },
+            {
+              "key": "address",
+              "value": "sample",
+              "type": "text"
+            },
+            {
+              "key": "email",
+              "value": "user@kongos.com",
+              "type": "text"
+            },
+            {
+              "key": "profile_pic",
+              "value": "sample",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Me",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/packaging/me",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "packaging",
+            "me"
+          ]
+        },
+        "description": "[GET /staff/packaging/me]"
+      },
+      "response": []
+    },
+    {
+      "name": "List All",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/packaging",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "packaging"
+          ]
+        },
+        "description": "[GET /staff/packaging]"
+      },
+      "response": []
+    },
+    {
+      "name": "Get One",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/packaging/{{user_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "packaging",
+            "{{user_id}}"
+          ]
+        },
+        "description": "[GET /staff/packaging/{user_id}]"
+      },
+      "response": []
+    },
+    {
+      "name": "Update",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/packaging/{{user_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "packaging",
+            "{{user_id}}"
+          ]
+        },
+        "description": "[PATCH /staff/packaging/{user_id}]",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "name",
+              "value": "Sample Name",
+              "type": "text"
+            },
+            {
+              "key": "email",
+              "value": "user@kongos.com",
+              "type": "text"
+            },
+            {
+              "key": "mobile",
+              "value": "9876543210",
+              "type": "text"
+            },
+            {
+              "key": "address",
+              "value": "sample",
+              "type": "text"
+            },
+            {
+              "key": "profile_pic",
+              "value": "sample",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Remove",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/packaging/{{user_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "packaging",
+            "{{user_id}}"
+          ]
+        },
+        "description": "[DELETE /staff/packaging/{user_id}]"
+      },
+      "response": []
+    },
+    {
+      "name": "Set Status",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/packaging/{{user_id}}/status",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "packaging",
+            "{{user_id}}",
+            "status"
+          ]
+        },
+        "description": "[PATCH /staff/packaging/{user_id}/status]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"is_active\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    }
+  ]
+}

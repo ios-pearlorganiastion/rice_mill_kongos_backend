@@ -1,0 +1,478 @@
+{
+  "info": {
+    "name": "Kongos CRM - 10. Paddy Stock & Godown",
+    "_postman_id": "c0000000-0000-4000-8000-000000000010",
+    "description": "Module collection for 'Paddy Stock & Godown' (10 endpoints). Import 00_Kongos_CRM.postman_environment.json to share {access_token} across all collections.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "login_email",
+      "value": "gaurav-saini@pearlorganisation.com"
+    },
+    {
+      "key": "login_password",
+      "value": "12345678"
+    },
+    {
+      "key": "email_otp",
+      "value": ""
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    },
+    {
+      "key": "user_id",
+      "value": "1"
+    },
+    {
+      "key": "party_id",
+      "value": "1"
+    },
+    {
+      "key": "buyer_id",
+      "value": "1"
+    },
+    {
+      "key": "bank_account_id",
+      "value": "1"
+    },
+    {
+      "key": "token",
+      "value": "1"
+    },
+    {
+      "key": "inward_id",
+      "value": "1"
+    },
+    {
+      "key": "invoice_id",
+      "value": "1"
+    },
+    {
+      "key": "dept_id",
+      "value": "1"
+    },
+    {
+      "key": "desg_id",
+      "value": "1"
+    },
+    {
+      "key": "shift_id",
+      "value": "1"
+    },
+    {
+      "key": "assignment_id",
+      "value": "1"
+    },
+    {
+      "key": "record_id",
+      "value": "1"
+    },
+    {
+      "key": "statement_id",
+      "value": "1"
+    },
+    {
+      "key": "appointment_id",
+      "value": "1"
+    },
+    {
+      "key": "topic_id",
+      "value": "1"
+    },
+    {
+      "key": "godown_id",
+      "value": "1"
+    },
+    {
+      "key": "batch_id",
+      "value": "1"
+    },
+    {
+      "key": "dispatch_id",
+      "value": "1"
+    },
+    {
+      "key": "qc_id",
+      "value": "1"
+    },
+    {
+      "key": "standard_id",
+      "value": "1"
+    },
+    {
+      "key": "item_id",
+      "value": "1"
+    },
+    {
+      "key": "id",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "Create Godown",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/godown/godowns",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "godown",
+            "godowns"
+          ]
+        },
+        "description": "[POST /godown/godowns]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Sample Name\",\n  \"code\": \"sample\",\n  \"godown_type\": \"RAW_PADDY\",\n  \"capacity_kg\": \"0.00\",\n  \"location\": \"sample\",\n  \"incharge_user_id\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "List Godowns",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/godown/godowns",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "godown",
+            "godowns"
+          ],
+          "query": [
+            {
+              "key": "godown_type",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /godown/godowns]"
+      },
+      "response": []
+    },
+    {
+      "name": "Create Paddy Lot",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/godown/lots",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "godown",
+            "lots"
+          ]
+        },
+        "description": "[POST /godown/lots]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"godown_id\": 1,\n  \"inward_id\": 1,\n  \"inward_invoice_id\": 1,\n  \"variety\": \"Standard Paddy\",\n  \"moisture_percent\": 1000.0,\n  \"initial_kg\": 500.0,\n  \"received_date\": \"2026-12-18\",\n  \"notes\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "List Lots",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/godown/lots",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "godown",
+            "lots"
+          ],
+          "query": [
+            {
+              "key": "godown_id",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "status",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /godown/lots]"
+      },
+      "response": []
+    },
+    {
+      "name": "Get Milling Queue",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/godown/milling-queue",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "godown",
+            "milling-queue"
+          ],
+          "query": [
+            {
+              "key": "godown_id",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /godown/milling-queue]"
+      },
+      "response": []
+    },
+    {
+      "name": "Transfer Stock",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/godown/transfer",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "godown",
+            "transfer"
+          ]
+        },
+        "description": "[POST /godown/transfer]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"paddy_lot_id\": 1,\n  \"target_godown_id\": 1,\n  \"quantity_kg\": 500.0,\n  \"transfer_date\": \"2026-12-18\",\n  \"remarks\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Adjust Stock",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/godown/adjust",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "godown",
+            "adjust"
+          ]
+        },
+        "description": "[POST /godown/adjust]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"paddy_lot_id\": 1,\n  \"adjustment_kg\": 500.0,\n  \"adjustment_date\": \"2026-12-18\",\n  \"remarks\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Issue Paddy Fifo",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/godown/issue-fifo",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "godown",
+            "issue-fifo"
+          ]
+        },
+        "description": "[POST /godown/issue-fifo]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"quantity_kg\": 500.0,\n  \"variety\": \"sample\",\n  \"godown_id\": 1,\n  \"issue_date\": \"2026-12-18\",\n  \"reference_type\": \"MILL_ISSUE\",\n  \"reference_id\": 1,\n  \"remarks\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "List Movements",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/godown/movements",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "godown",
+            "movements"
+          ],
+          "query": [
+            {
+              "key": "paddy_lot_id",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "godown_id",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /godown/movements]"
+      },
+      "response": []
+    },
+    {
+      "name": "Godown Summary",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/godown/summary",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "godown",
+            "summary"
+          ]
+        },
+        "description": "[GET /godown/summary]"
+      },
+      "response": []
+    }
+  ]
+}

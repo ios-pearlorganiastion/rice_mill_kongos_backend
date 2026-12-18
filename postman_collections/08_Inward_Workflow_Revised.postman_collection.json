@@ -1,0 +1,568 @@
+{
+  "info": {
+    "name": "Kongos CRM - 08. Inward Workflow (Revised)",
+    "_postman_id": "c0000000-0000-4000-8000-000000000008",
+    "description": "Module collection for 'Inward Workflow (Revised)' (12 endpoints). Import 00_Kongos_CRM.postman_environment.json to share {access_token} across all collections.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "login_email",
+      "value": "gaurav-saini@pearlorganisation.com"
+    },
+    {
+      "key": "login_password",
+      "value": "12345678"
+    },
+    {
+      "key": "email_otp",
+      "value": ""
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    },
+    {
+      "key": "user_id",
+      "value": "1"
+    },
+    {
+      "key": "party_id",
+      "value": "1"
+    },
+    {
+      "key": "buyer_id",
+      "value": "1"
+    },
+    {
+      "key": "bank_account_id",
+      "value": "1"
+    },
+    {
+      "key": "token",
+      "value": "1"
+    },
+    {
+      "key": "inward_id",
+      "value": "1"
+    },
+    {
+      "key": "invoice_id",
+      "value": "1"
+    },
+    {
+      "key": "dept_id",
+      "value": "1"
+    },
+    {
+      "key": "desg_id",
+      "value": "1"
+    },
+    {
+      "key": "shift_id",
+      "value": "1"
+    },
+    {
+      "key": "assignment_id",
+      "value": "1"
+    },
+    {
+      "key": "record_id",
+      "value": "1"
+    },
+    {
+      "key": "statement_id",
+      "value": "1"
+    },
+    {
+      "key": "appointment_id",
+      "value": "1"
+    },
+    {
+      "key": "topic_id",
+      "value": "1"
+    },
+    {
+      "key": "godown_id",
+      "value": "1"
+    },
+    {
+      "key": "batch_id",
+      "value": "1"
+    },
+    {
+      "key": "dispatch_id",
+      "value": "1"
+    },
+    {
+      "key": "qc_id",
+      "value": "1"
+    },
+    {
+      "key": "standard_id",
+      "value": "1"
+    },
+    {
+      "key": "item_id",
+      "value": "1"
+    },
+    {
+      "key": "id",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "Weighbridge Register Inward",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/weighbridge/inward/register",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "weighbridge",
+            "inward",
+            "register"
+          ]
+        },
+        "description": "[POST /weighbridge/inward/register]\nStep 1: Weighbridge Operator registers truck on arrival.\nCaptures driver_name, open material_type, open unit, procurement details, vehicle_number, gross_weight.\nAuto-generates inward token and gross slip.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"vehicle_number\": \"sample\",\n  \"driver_name\": \"Sample Name\",\n  \"material_type\": \"sample\",\n  \"expected_quantity_unit\": \"Quintals\",\n  \"arrival_date_time\": \"2026-12-18\",\n  \"transporter_name\": \"Sample Name\",\n  \"procurement_channel\": \"sample\",\n  \"gross_weight\": 500.0,\n  \"remarks\": \"sample\",\n  \"challan_number\": \"sample\",\n  \"private_procurement_details\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Weighbridge List Inward",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/weighbridge/inward/list",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "weighbridge",
+            "inward",
+            "list"
+          ],
+          "query": [
+            {
+              "key": "status",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "search",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "skip",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /weighbridge/inward/list]\nList registered inward trucks with current stage status."
+      },
+      "response": []
+    },
+    {
+      "name": "Weighbridge Get Inward Truck",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/weighbridge/inward/{{token}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "weighbridge",
+            "inward",
+            "{{token}}"
+          ]
+        },
+        "description": "[GET /weighbridge/inward/{token}]\nFetch truck details by inward token or vehicle number."
+      },
+      "response": []
+    },
+    {
+      "name": "Weighbridge Update Inward Truck",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/weighbridge/inward/{{token}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "weighbridge",
+            "inward",
+            "{{token}}"
+          ]
+        },
+        "description": "[PATCH /weighbridge/inward/{token}]\nEdit a weighbridge inward registration record.\nAllowed ONLY when the entry status is 'WEIGHBRIDGE_REGISTERED'.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"vehicle_number\": \"sample\",\n  \"driver_name\": \"Sample Name\",\n  \"material_type\": \"sample\",\n  \"expected_quantity_unit\": \"sample\",\n  \"arrival_date_time\": \"2026-12-18\",\n  \"transporter_name\": \"Sample Name\",\n  \"procurement_channel\": \"sample\",\n  \"gross_weight\": 500.0,\n  \"remarks\": \"sample\",\n  \"challan_number\": \"sample\",\n  \"private_procurement_details\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Weighbridge Delete Inward Truck",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/weighbridge/inward/{{token}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "weighbridge",
+            "inward",
+            "{{token}}"
+          ]
+        },
+        "description": "[DELETE /weighbridge/inward/{token}]\nDelete a weighbridge inward registration record.\nAllowed ONLY when the entry status is 'WEIGHBRIDGE_REGISTERED'."
+      },
+      "response": []
+    },
+    {
+      "name": "Gate Guard Complete Entry",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/gate/inward/entry",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "gate",
+            "inward",
+            "entry"
+          ]
+        },
+        "description": "[POST /gate/inward/entry]\nStep 2: Gate Guard verifies vehicle number against Weighbridge registration.\nRejects unregistered trucks. Transitions status to GATE_ENTRY_COMPLETED.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"vehicle_number\": \"sample\",\n  \"gate_token\": \"sample\",\n  \"remarks\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Gate Guard Dashboard",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/gate/inward/dashboard",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "gate",
+            "inward",
+            "dashboard"
+          ],
+          "query": [
+            {
+              "key": "date",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /gate/inward/dashboard]\nGate Guard Dashboard:\nReturns total truck entries completed by Gate Guard, today's counts, personal counts,\npending verification queue, inside-mill trucks, procurement breakdown, and recent entries."
+      },
+      "response": []
+    },
+    {
+      "name": "Gate Guard List Inward",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/gate/inward/list",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "gate",
+            "inward",
+            "list"
+          ],
+          "query": [
+            {
+              "key": "status",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "search",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "skip",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /gate/inward/list]\nView truck entry records for gate operations."
+      },
+      "response": []
+    },
+    {
+      "name": "Gate Guard Update Inward Entry",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/gate/inward/{{token}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "gate",
+            "inward",
+            "{{token}}"
+          ]
+        },
+        "description": "[PATCH /gate/inward/{token}]\nEdit Gate Guard entry details (remarks, driver info, challan, entry timestamp).\nAllowed ONLY while status is 'GATE_ENTRY_COMPLETED' (or legacy 'REGISTERED').",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"driver_name\": \"Sample Name\",\n  \"driver_mobile\": \"9876543210\",\n  \"transporter_name\": \"Sample Name\",\n  \"challan_number\": \"sample\",\n  \"gate_entry_date_time\": \"2026-12-18\",\n  \"remarks\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Gate Guard Delete Inward Entry",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/gate/inward/{{token}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "gate",
+            "inward",
+            "{{token}}"
+          ],
+          "query": [
+            {
+              "key": "permanent",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[DELETE /gate/inward/{token}]\nDelete or revert a Gate Guard entry.\nAllowed ONLY while status is 'GATE_ENTRY_COMPLETED' (or legacy 'REGISTERED'/'CANCELLED')."
+      },
+      "response": []
+    },
+    {
+      "name": "Supervisor Inward Dashboard",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/supervisor/inward/dashboard",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "supervisor",
+            "inward",
+            "dashboard"
+          ],
+          "query": [
+            {
+              "key": "date",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /supervisor/inward/dashboard]\nSupervisor Dashboard:\nReturns total & daily counts for Weighbridge records, Gate Guard entries,\nand Supervisor Mandi updates."
+      },
+      "response": []
+    },
+    {
+      "name": "Supervisor Update Mandi",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/supervisor/inward/{{token}}/mandi",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "supervisor",
+            "inward",
+            "{{token}}",
+            "mandi"
+          ]
+        },
+        "description": "[PATCH /supervisor/inward/{token}/mandi]\nStep 3: Supervisor enters Mandi Name against existing inward token.\nUpdates status to SUPERVISOR_UPDATED.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"mandi_name\": \"Sample Name\",\n  \"remarks\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    }
+  ]
+}

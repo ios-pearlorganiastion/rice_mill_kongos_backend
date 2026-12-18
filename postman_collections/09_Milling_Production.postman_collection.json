@@ -1,0 +1,306 @@
+{
+  "info": {
+    "name": "Kongos CRM - 09. Milling Production",
+    "_postman_id": "c0000000-0000-4000-8000-000000000009",
+    "description": "Module collection for 'Milling Production' (5 endpoints). Import 00_Kongos_CRM.postman_environment.json to share {access_token} across all collections.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "login_email",
+      "value": "gaurav-saini@pearlorganisation.com"
+    },
+    {
+      "key": "login_password",
+      "value": "12345678"
+    },
+    {
+      "key": "email_otp",
+      "value": ""
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    },
+    {
+      "key": "user_id",
+      "value": "1"
+    },
+    {
+      "key": "party_id",
+      "value": "1"
+    },
+    {
+      "key": "buyer_id",
+      "value": "1"
+    },
+    {
+      "key": "bank_account_id",
+      "value": "1"
+    },
+    {
+      "key": "token",
+      "value": "1"
+    },
+    {
+      "key": "inward_id",
+      "value": "1"
+    },
+    {
+      "key": "invoice_id",
+      "value": "1"
+    },
+    {
+      "key": "dept_id",
+      "value": "1"
+    },
+    {
+      "key": "desg_id",
+      "value": "1"
+    },
+    {
+      "key": "shift_id",
+      "value": "1"
+    },
+    {
+      "key": "assignment_id",
+      "value": "1"
+    },
+    {
+      "key": "record_id",
+      "value": "1"
+    },
+    {
+      "key": "statement_id",
+      "value": "1"
+    },
+    {
+      "key": "appointment_id",
+      "value": "1"
+    },
+    {
+      "key": "topic_id",
+      "value": "1"
+    },
+    {
+      "key": "godown_id",
+      "value": "1"
+    },
+    {
+      "key": "batch_id",
+      "value": "1"
+    },
+    {
+      "key": "dispatch_id",
+      "value": "1"
+    },
+    {
+      "key": "qc_id",
+      "value": "1"
+    },
+    {
+      "key": "standard_id",
+      "value": "1"
+    },
+    {
+      "key": "item_id",
+      "value": "1"
+    },
+    {
+      "key": "id",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "List Machines",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/milling/machines",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "milling",
+            "machines"
+          ]
+        },
+        "description": "[GET /milling/machines]"
+      },
+      "response": []
+    },
+    {
+      "name": "Create Machine",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/milling/machines",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "milling",
+            "machines"
+          ]
+        },
+        "description": "[POST /milling/machines]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Sample Name\",\n  \"code\": \"sample\",\n  \"capacity_tph\": \"0.00\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Create Batch",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/milling/batches",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "milling",
+            "batches"
+          ]
+        },
+        "description": "[POST /milling/batches]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"batch_date\": \"2026-12-18\",\n  \"machine_id\": 1,\n  \"shift_id\": 1,\n  \"supervisor_id\": 1,\n  \"input_paddy_kg\": 500.0,\n  \"variety\": \"sample\",\n  \"godown_id\": 1,\n  \"manpower_user_ids\": [\n    1\n  ],\n  \"notes\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "List Batches",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/milling/batches",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "milling",
+            "batches"
+          ],
+          "query": [
+            {
+              "key": "machine_id",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "shift_id",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "status",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /milling/batches]"
+      },
+      "response": []
+    },
+    {
+      "name": "Complete Batch",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/milling/batches/{{batch_id}}/complete",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "milling",
+            "batches",
+            "{{batch_id}}",
+            "complete"
+          ]
+        },
+        "description": "[POST /milling/batches/{batch_id}/complete]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"outputs\": [\n    {\n      \"output_type\": \"sample\",\n      \"grade\": \"sample\",\n      \"quantity_kg\": 500.0,\n      \"unit_price\": \"0.00\",\n      \"disposition_status\": \"STOCK\",\n      \"notes\": \"sample\"\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    }
+  ]
+}

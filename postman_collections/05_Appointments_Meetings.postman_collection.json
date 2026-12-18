@@ -1,0 +1,543 @@
+{
+  "info": {
+    "name": "Kongos CRM - 05. Appointments / Meetings",
+    "_postman_id": "c0000000-0000-4000-8000-000000000005",
+    "description": "Module collection for 'Appointments / Meetings' (11 endpoints). Import 00_Kongos_CRM.postman_environment.json to share {access_token} across all collections.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "login_email",
+      "value": "gaurav-saini@pearlorganisation.com"
+    },
+    {
+      "key": "login_password",
+      "value": "12345678"
+    },
+    {
+      "key": "email_otp",
+      "value": ""
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    },
+    {
+      "key": "user_id",
+      "value": "1"
+    },
+    {
+      "key": "party_id",
+      "value": "1"
+    },
+    {
+      "key": "buyer_id",
+      "value": "1"
+    },
+    {
+      "key": "bank_account_id",
+      "value": "1"
+    },
+    {
+      "key": "token",
+      "value": "1"
+    },
+    {
+      "key": "inward_id",
+      "value": "1"
+    },
+    {
+      "key": "invoice_id",
+      "value": "1"
+    },
+    {
+      "key": "dept_id",
+      "value": "1"
+    },
+    {
+      "key": "desg_id",
+      "value": "1"
+    },
+    {
+      "key": "shift_id",
+      "value": "1"
+    },
+    {
+      "key": "assignment_id",
+      "value": "1"
+    },
+    {
+      "key": "record_id",
+      "value": "1"
+    },
+    {
+      "key": "statement_id",
+      "value": "1"
+    },
+    {
+      "key": "appointment_id",
+      "value": "1"
+    },
+    {
+      "key": "topic_id",
+      "value": "1"
+    },
+    {
+      "key": "godown_id",
+      "value": "1"
+    },
+    {
+      "key": "batch_id",
+      "value": "1"
+    },
+    {
+      "key": "dispatch_id",
+      "value": "1"
+    },
+    {
+      "key": "qc_id",
+      "value": "1"
+    },
+    {
+      "key": "standard_id",
+      "value": "1"
+    },
+    {
+      "key": "item_id",
+      "value": "1"
+    },
+    {
+      "key": "id",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "Check Available Slots for any Date (24 Hours)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/appointments/available-slots?date=2026-12-18",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "appointments",
+            "available-slots"
+          ],
+          "query": [
+            {
+              "key": "date",
+              "value": "2026-12-18",
+              "disabled": false
+            },
+            {
+              "key": "slot_minutes",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /appointments/available-slots]\nReturns all 24-hour time slots for the chosen date along with availability status ('AVAILABLE', 'BOOKED', 'BUSY_BLOCKED'). Slots that are already booked or marked busy by admin will show as unavailable."
+      },
+      "response": []
+    },
+    {
+      "name": "Book an Appointment with Admin / Owner",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/appointments/book",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "appointments",
+            "book"
+          ]
+        },
+        "description": "[POST /appointments/book]\nAllows any staff role (other than Admin/Owner) to schedule a meeting with Admin/Owner. Requires appointment_type: 'call' (Phone Call), 'video_call' (Video Call), or 'in_person' (Office Physical Appearance).",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"meeting_date\": \"2026-12-18\",\n  \"start_time\": \"sample\",\n  \"end_time\": \"sample\",\n  \"appointment_type\": \"in_person\",\n  \"purpose\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "List My Booked Appointments",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/appointments/my-appointments",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "appointments",
+            "my-appointments"
+          ]
+        },
+        "description": "[GET /appointments/my-appointments]\nReturns all meetings booked by the current logged-in user (past and upcoming)."
+      },
+      "response": []
+    },
+    {
+      "name": "Cancel My Appointment",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/appointments/{{appointment_id}}/cancel",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "appointments",
+            "{{appointment_id}}",
+            "cancel"
+          ]
+        },
+        "description": "[PATCH /appointments/{appointment_id}/cancel]\nAllows staff to cancel their own scheduled appointment before meeting time.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Admin: View All Staff Appointments",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/appointments/admin/all",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "appointments",
+            "admin",
+            "all"
+          ],
+          "query": [
+            {
+              "key": "date",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "from_date",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "to_date",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "status",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "staff_role",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /appointments/admin/all]\nAllows Admin/Owner to see all meetings across all staff roles with optional date/status filters."
+      },
+      "response": []
+    },
+    {
+      "name": "Admin: Mark Slot as Busy / Blocked",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/appointments/admin/block-slot",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "appointments",
+            "admin",
+            "block-slot"
+          ]
+        },
+        "description": "[POST /appointments/admin/block-slot]\nAllows Admin/Owner to manually block out time so no staff member can schedule meetings in that window.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"meeting_date\": \"2026-12-18\",\n  \"start_time\": \"sample\",\n  \"end_time\": \"sample\",\n  \"reason\": \"Admin Busy / Unavailable\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Admin: Cancel any Staff Appointment",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/appointments/admin/{{appointment_id}}/cancel",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "appointments",
+            "admin",
+            "{{appointment_id}}",
+            "cancel"
+          ]
+        },
+        "description": "[PATCH /appointments/admin/{appointment_id}/cancel]\nAllows Admin/Owner to cancel any staff appointment with an optional reason.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Admin: Update Appointment Status (e.g. COMPLETED)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/appointments/admin/{{appointment_id}}/status",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "appointments",
+            "admin",
+            "{{appointment_id}}",
+            "status"
+          ]
+        },
+        "description": "[PATCH /appointments/admin/{appointment_id}/status]\nAllows Admin/Owner to mark an appointment as 'COMPLETED', 'SCHEDULED', etc.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "1-Click Reschedule Appointment (Staff Request or Admin Direct)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/appointments/{{appointment_id}}/reschedule",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "appointments",
+            "{{appointment_id}}",
+            "reschedule"
+          ]
+        },
+        "description": "[POST /appointments/{appointment_id}/reschedule]\nAllows staff to request a meeting reschedule to a new slot (sets status to 'RESCHEDULE_REQUESTED' and provisionally holds the new slot until Admin confirms). If called by Admin/Owner, the reschedule is confirmed instantly without requiring approval.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"new_meeting_date\": \"2026-12-18\",\n  \"new_start_time\": \"sample\",\n  \"new_end_time\": \"sample\",\n  \"reason\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Admin: Review & Confirm/Reject Staff Reschedule Request",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/appointments/admin/{{appointment_id}}/review-reschedule",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "appointments",
+            "admin",
+            "{{appointment_id}}",
+            "review-reschedule"
+          ]
+        },
+        "description": "[POST /appointments/admin/{appointment_id}/review-reschedule]\nAllows Admin/Owner to approve or reject a staff reschedule request. If 'APPROVE': Meeting date/time is updated to the requested slot, old slot is freed, and status becomes 'SCHEDULED'. If 'REJECT': Meeting remains at the original slot, requested slot is freed, and status reverts to 'SCHEDULED'.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"action\": \"sample\",\n  \"notes\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Admin: List All Pending Reschedule Requests",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/appointments/admin/pending-reschedules",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "appointments",
+            "admin",
+            "pending-reschedules"
+          ]
+        },
+        "description": "[GET /appointments/admin/pending-reschedules]\nReturns all appointments currently waiting for Admin reschedule confirmation (status = 'RESCHEDULE_REQUESTED')."
+      },
+      "response": []
+    }
+  ]
+}

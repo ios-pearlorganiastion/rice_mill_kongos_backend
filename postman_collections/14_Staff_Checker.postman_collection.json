@@ -1,0 +1,787 @@
+{
+  "info": {
+    "name": "Kongos CRM - 14. Staff - Checker",
+    "_postman_id": "c0000000-0000-4000-8000-000000000014",
+    "description": "Module collection for 'Staff - Checker' (17 endpoints). Import 00_Kongos_CRM.postman_environment.json to share {access_token} across all collections.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "login_email",
+      "value": "gaurav-saini@pearlorganisation.com"
+    },
+    {
+      "key": "login_password",
+      "value": "12345678"
+    },
+    {
+      "key": "email_otp",
+      "value": ""
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    },
+    {
+      "key": "user_id",
+      "value": "1"
+    },
+    {
+      "key": "party_id",
+      "value": "1"
+    },
+    {
+      "key": "buyer_id",
+      "value": "1"
+    },
+    {
+      "key": "bank_account_id",
+      "value": "1"
+    },
+    {
+      "key": "token",
+      "value": "1"
+    },
+    {
+      "key": "inward_id",
+      "value": "1"
+    },
+    {
+      "key": "invoice_id",
+      "value": "1"
+    },
+    {
+      "key": "dept_id",
+      "value": "1"
+    },
+    {
+      "key": "desg_id",
+      "value": "1"
+    },
+    {
+      "key": "shift_id",
+      "value": "1"
+    },
+    {
+      "key": "assignment_id",
+      "value": "1"
+    },
+    {
+      "key": "record_id",
+      "value": "1"
+    },
+    {
+      "key": "statement_id",
+      "value": "1"
+    },
+    {
+      "key": "appointment_id",
+      "value": "1"
+    },
+    {
+      "key": "topic_id",
+      "value": "1"
+    },
+    {
+      "key": "godown_id",
+      "value": "1"
+    },
+    {
+      "key": "batch_id",
+      "value": "1"
+    },
+    {
+      "key": "dispatch_id",
+      "value": "1"
+    },
+    {
+      "key": "qc_id",
+      "value": "1"
+    },
+    {
+      "key": "standard_id",
+      "value": "1"
+    },
+    {
+      "key": "item_id",
+      "value": "1"
+    },
+    {
+      "key": "id",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "Get Checker Dashboard",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/checker/dashboard",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "checker",
+            "dashboard"
+          ],
+          "query": [
+            {
+              "key": "date",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /staff/checker/dashboard]\nQuality Checker Dashboard:\nReturns total & daily QC counts, personal counts, pending Initial/Final QC queues,\nflagged/on-hold/rejected counts, and today's average moisture, ratio & bata."
+      },
+      "response": []
+    },
+    {
+      "name": "List Qc Inward Queue",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/checker/inward/list",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "checker",
+            "inward",
+            "list"
+          ],
+          "query": [
+            {
+              "key": "stage",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "search",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "skip",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /staff/checker/inward/list]\nFilterable list of trucks in the Quality Checker queue."
+      },
+      "response": []
+    },
+    {
+      "name": "Get Checker Qc History",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/checker/history",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "checker",
+            "history"
+          ],
+          "query": [
+            {
+              "key": "inspector_id",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "skip",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /staff/checker/history]\nInspection history for the logged-in Checker (or any inspector when queried by Admin/Owner)."
+      },
+      "response": []
+    },
+    {
+      "name": "Admin List Qc Standards",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/checker/admin/standards",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "checker",
+            "admin",
+            "standards"
+          ]
+        },
+        "description": "[GET /staff/checker/admin/standards]"
+      },
+      "response": []
+    },
+    {
+      "name": "Admin Upsert Qc Standard",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/checker/admin/standards",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "checker",
+            "admin",
+            "standards"
+          ]
+        },
+        "description": "[PUT /staff/checker/admin/standards]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"material_type\": \"sample\",\n  \"max_moisture_percent\": 1000.0,\n  \"min_product_ratio_percent\": 1000.0,\n  \"max_bata_kg\": 500.0,\n  \"is_active\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Admin Get Qc Analytics",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/checker/admin/analytics",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "checker",
+            "admin",
+            "analytics"
+          ],
+          "query": [
+            {
+              "key": "date",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /staff/checker/admin/analytics]"
+      },
+      "response": []
+    },
+    {
+      "name": "Admin List Flagged Qc",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/checker/admin/flagged",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "checker",
+            "admin",
+            "flagged"
+          ],
+          "query": [
+            {
+              "key": "review_status",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "skip",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /staff/checker/admin/flagged]"
+      },
+      "response": []
+    },
+    {
+      "name": "Admin Review Qc",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/checker/admin/qc/{{qc_id}}/review",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "checker",
+            "admin",
+            "qc",
+            "{{qc_id}}",
+            "review"
+          ]
+        },
+        "description": "[POST /staff/checker/admin/qc/{qc_id}/review]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"action\": \"ADMIN_APPROVED\",\n  \"notes\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Admin Override Qc",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/checker/admin/qc/{{qc_id}}/override",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "checker",
+            "admin",
+            "qc",
+            "{{qc_id}}",
+            "override"
+          ]
+        },
+        "description": "[PATCH /staff/checker/admin/qc/{qc_id}/override]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"moisture_percent\": 1000.0,\n  \"product_ratio_percent\": 1000.0,\n  \"bata_kg\": 500.0,\n  \"decision\": \"APPROVED\",\n  \"remarks\": \"sample\",\n  \"reason\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Admin Get Qc Audit Logs",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/checker/admin/audit-logs",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "checker",
+            "admin",
+            "audit-logs"
+          ],
+          "query": [
+            {
+              "key": "qc_id",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "skip",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /staff/checker/admin/audit-logs]"
+      },
+      "response": []
+    },
+    {
+      "name": "Register",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/checker/register",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "checker",
+            "register"
+          ]
+        },
+        "description": "[POST /staff/checker/register]",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "name",
+              "value": "Sample Name",
+              "type": "text"
+            },
+            {
+              "key": "email",
+              "value": "user@kongos.com",
+              "type": "text"
+            },
+            {
+              "key": "password",
+              "value": "12345678",
+              "type": "text"
+            },
+            {
+              "key": "mobile",
+              "value": "9876543210",
+              "type": "text"
+            },
+            {
+              "key": "address",
+              "value": "sample",
+              "type": "text"
+            },
+            {
+              "key": "profile_pic",
+              "value": "sample",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Me",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/checker/me",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "checker",
+            "me"
+          ]
+        },
+        "description": "[GET /staff/checker/me]"
+      },
+      "response": []
+    },
+    {
+      "name": "List All",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/checker",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "checker"
+          ]
+        },
+        "description": "[GET /staff/checker]"
+      },
+      "response": []
+    },
+    {
+      "name": "Get One",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/checker/{{user_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "checker",
+            "{{user_id}}"
+          ]
+        },
+        "description": "[GET /staff/checker/{user_id}]"
+      },
+      "response": []
+    },
+    {
+      "name": "Update",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/checker/{{user_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "checker",
+            "{{user_id}}"
+          ]
+        },
+        "description": "[PATCH /staff/checker/{user_id}]",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "name",
+              "value": "Sample Name",
+              "type": "text"
+            },
+            {
+              "key": "email",
+              "value": "user@kongos.com",
+              "type": "text"
+            },
+            {
+              "key": "mobile",
+              "value": "9876543210",
+              "type": "text"
+            },
+            {
+              "key": "address",
+              "value": "sample",
+              "type": "text"
+            },
+            {
+              "key": "password",
+              "value": "12345678",
+              "type": "text"
+            },
+            {
+              "key": "profile_pic",
+              "value": "sample",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Remove",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/checker/{{user_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "checker",
+            "{{user_id}}"
+          ]
+        },
+        "description": "[DELETE /staff/checker/{user_id}]"
+      },
+      "response": []
+    },
+    {
+      "name": "Set Status",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/checker/{{user_id}}/status",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "checker",
+            "{{user_id}}",
+            "status"
+          ]
+        },
+        "description": "[PATCH /staff/checker/{user_id}/status]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"is_active\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    }
+  ]
+}

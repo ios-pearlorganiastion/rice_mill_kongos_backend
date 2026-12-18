@@ -1,0 +1,397 @@
+{
+  "info": {
+    "name": "Kongos CRM - 04. Admin - Topics Management",
+    "_postman_id": "c0000000-0000-4000-8000-000000000004",
+    "description": "Module collection for 'Admin - Topics Management' (8 endpoints). Import 00_Kongos_CRM.postman_environment.json to share {access_token} across all collections.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "login_email",
+      "value": "gaurav-saini@pearlorganisation.com"
+    },
+    {
+      "key": "login_password",
+      "value": "12345678"
+    },
+    {
+      "key": "email_otp",
+      "value": ""
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    },
+    {
+      "key": "user_id",
+      "value": "1"
+    },
+    {
+      "key": "party_id",
+      "value": "1"
+    },
+    {
+      "key": "buyer_id",
+      "value": "1"
+    },
+    {
+      "key": "bank_account_id",
+      "value": "1"
+    },
+    {
+      "key": "token",
+      "value": "1"
+    },
+    {
+      "key": "inward_id",
+      "value": "1"
+    },
+    {
+      "key": "invoice_id",
+      "value": "1"
+    },
+    {
+      "key": "dept_id",
+      "value": "1"
+    },
+    {
+      "key": "desg_id",
+      "value": "1"
+    },
+    {
+      "key": "shift_id",
+      "value": "1"
+    },
+    {
+      "key": "assignment_id",
+      "value": "1"
+    },
+    {
+      "key": "record_id",
+      "value": "1"
+    },
+    {
+      "key": "statement_id",
+      "value": "1"
+    },
+    {
+      "key": "appointment_id",
+      "value": "1"
+    },
+    {
+      "key": "topic_id",
+      "value": "1"
+    },
+    {
+      "key": "godown_id",
+      "value": "1"
+    },
+    {
+      "key": "batch_id",
+      "value": "1"
+    },
+    {
+      "key": "dispatch_id",
+      "value": "1"
+    },
+    {
+      "key": "qc_id",
+      "value": "1"
+    },
+    {
+      "key": "standard_id",
+      "value": "1"
+    },
+    {
+      "key": "item_id",
+      "value": "1"
+    },
+    {
+      "key": "id",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "Admin: View All Topics (Hierarchy Tree)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/admin/topics",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "admin",
+            "topics"
+          ],
+          "query": [
+            {
+              "key": "include_inactive",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /admin/topics]\nReturns all main topics with their nested sub-topics."
+      },
+      "response": []
+    },
+    {
+      "name": "Admin: Create Main Topic (e.g. HRMS -> route: 'hrms')",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/admin/topics",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "admin",
+            "topics"
+          ]
+        },
+        "description": "[POST /admin/topics]\nCreate a root topic (e.g. Name: 'HRMS'). Automatically creates route 'hrms'.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Sample Name\",\n  \"slug\": \"sample\",\n  \"route\": \"sample\",\n  \"order_index\": 0,\n  \"is_active\": true,\n  \"parent_id\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Admin: Add Sub-topic under Topic (e.g. /admin/topics/hrms/subtopics)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/admin/topics/{{parent_slug}}/subtopics",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "admin",
+            "topics",
+            "{{parent_slug}}",
+            "subtopics"
+          ]
+        },
+        "description": "[POST /admin/topics/{parent_slug}/subtopics]\nEndpoint dynamically includes the parent topic's slug. Adding 'Attendance' under 'hrms' creates route 'hrms/attendance'.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Sample Name\",\n  \"slug\": \"sample\",\n  \"route\": \"sample\",\n  \"order_index\": 0,\n  \"is_active\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Admin: Get Flat Topic Options for Dropdowns/Selects",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/admin/topics/options/dropdown",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "admin",
+            "topics",
+            "options",
+            "dropdown"
+          ],
+          "query": [
+            {
+              "key": "only_active",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "only_parents",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /admin/topics/options/dropdown]\nReturns a lightweight flat list of topics formatted with UI labels (e.g. 'HRMS > Attendance') for frontend select inputs."
+      },
+      "response": []
+    },
+    {
+      "name": "Admin: Get Topic / Sub-topic by Route Path (e.g. /hrms or /hrms/attendance)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/admin/topics/{{route_path}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "admin",
+            "topics",
+            "{{route_path}}"
+          ]
+        },
+        "description": "[GET /admin/topics/{route_path}]\nCall this endpoint directly using the topic's route path: - /admin/topics/hrms -> Returns HRMS and all its sub-topics\n- /admin/topics/hrms/attendance -> Returns Attendance sub-topic and parent breadcrumbs"
+      },
+      "response": []
+    },
+    {
+      "name": "Admin: Update Topic / Sub-topic by Route Path (e.g. /hrms or /hrms/attendance)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/admin/topics/{{route_path}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "admin",
+            "topics",
+            "{{route_path}}"
+          ]
+        },
+        "description": "[PUT /admin/topics/{route_path}]\nUpdate a topic directly using its route path or ID.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Sample Name\",\n  \"slug\": \"sample\",\n  \"route\": \"sample\",\n  \"order_index\": 1,\n  \"is_active\": true,\n  \"parent_id\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Admin: Delete Topic / Sub-topic by Route Path (e.g. /hrms or /hrms/attendance)",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/admin/topics/{{route_path}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "admin",
+            "topics",
+            "{{route_path}}"
+          ],
+          "query": [
+            {
+              "key": "hard_delete",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[DELETE /admin/topics/{route_path}]\nDelete a topic or sub-topic using its route path or ID."
+      },
+      "response": []
+    },
+    {
+      "name": "Admin: Toggle Topic Status (Enable / Disable)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/admin/topics/{{route_path}}/status",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "admin",
+            "topics",
+            "{{route_path}}",
+            "status"
+          ]
+        },
+        "description": "[PATCH /admin/topics/{route_path}/status]\nQuickly enable or disable a topic from the sidebar. If a parent is deactivated, its child sub-topics are also deactivated."
+      },
+      "response": []
+    }
+  ]
+}

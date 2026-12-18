@@ -17,6 +17,9 @@ from app.staff.hr.schemas import (
     HRProfileOut,
     HRStatusRequest,
     MasterStaffListItem,
+    RoleCreate,
+    RoleOut,
+    RoleUpdate,
     StaffHireCreate,
     StaffHireOut,
     StaffMappingUpdate,
@@ -240,6 +243,58 @@ def delete_designation(
         return hr_management_service.delete_designation(db, desg_id, current_user.id)
     except LookupError as e:
         raise _not_found(e)
+
+
+# ---------- Roles Management (Admin / HR / Owner) ----------
+@router.get("/roles", response_model=list[RoleOut])
+def list_roles(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("owner", "admin", "hr")),
+):
+    """List all active roles (auto-ensures built-in system roles like supervisor exist)."""
+    return hr_management_service.list_roles(db)
+
+
+@router.post("/roles", response_model=RoleOut, status_code=status.HTTP_201_CREATED)
+def create_role(
+    data: RoleCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("owner", "admin", "hr")),
+):
+    """Add a new role (accessible to Admin, HR, and Owner) and make it applicable for hiring."""
+    try:
+        return hr_management_service.create_role(db, data, current_user.id)
+    except ValueError as e:
+        raise _bad_request(e)
+
+
+@router.patch("/roles/{role_id}", response_model=RoleOut)
+def update_role(
+    role_id: int,
+    data: RoleUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("owner", "admin", "hr")),
+):
+    try:
+        return hr_management_service.update_role(db, role_id, data, current_user.id)
+    except LookupError as e:
+        raise _not_found(e)
+    except ValueError as e:
+        raise _bad_request(e)
+
+
+@router.delete("/roles/{role_id}")
+def delete_role(
+    role_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("owner", "admin", "hr")),
+):
+    try:
+        return hr_management_service.delete_role(db, role_id, current_user.id)
+    except LookupError as e:
+        raise _not_found(e)
+    except ValueError as e:
+        raise _bad_request(e)
 
 
 @router.patch("/status/{user_id}", response_model=UniversalStaffStatusOut)

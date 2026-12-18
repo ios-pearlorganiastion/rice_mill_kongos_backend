@@ -210,7 +210,12 @@ class StaffService:
 
         role = db.query(Role).filter_by(name=self.role_name).first()
         if not role:
-            raise ValueError(f"Role '{self.role_name}' not found. Please run the seed script first")
+            role = Role(name=self.role_name, display_name=self.label)
+            db.add(role)
+            db.flush()
+        elif role.is_deleted:
+            role.is_deleted = False
+            db.flush()
 
         if email and db.query(User).filter(User.email == email).first():
             raise ValueError("This email already exists")

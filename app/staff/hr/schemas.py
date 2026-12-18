@@ -202,4 +202,23 @@ class StaffMappingUpdate(BaseModel):
     designation_id: int | None = None
 
 
+class RoleCreate(BaseModel):
+    name: str = Field(..., min_length=2, max_length=50, description="Machine role key, e.g. supervisor, lab_assistant")
+    display_name: str | None = Field(default=None, min_length=2, max_length=100)
+
+
+class RoleUpdate(BaseModel):
+    display_name: str | None = Field(default=None, min_length=2, max_length=100)
+
+
+class RoleOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    display_name: str | None = None
+    is_system: bool = False
+    created_at: datetime | None = None
+
+
 

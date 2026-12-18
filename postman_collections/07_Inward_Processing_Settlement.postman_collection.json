@@ -1,0 +1,881 @@
+{
+  "info": {
+    "name": "Kongos CRM - 07. Inward Processing & Settlement",
+    "_postman_id": "c0000000-0000-4000-8000-000000000007",
+    "description": "Module collection for 'Inward Processing & Settlement' (20 endpoints). Import 00_Kongos_CRM.postman_environment.json to share {access_token} across all collections.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "login_email",
+      "value": "gaurav-saini@pearlorganisation.com"
+    },
+    {
+      "key": "login_password",
+      "value": "12345678"
+    },
+    {
+      "key": "email_otp",
+      "value": ""
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    },
+    {
+      "key": "user_id",
+      "value": "1"
+    },
+    {
+      "key": "party_id",
+      "value": "1"
+    },
+    {
+      "key": "buyer_id",
+      "value": "1"
+    },
+    {
+      "key": "bank_account_id",
+      "value": "1"
+    },
+    {
+      "key": "token",
+      "value": "1"
+    },
+    {
+      "key": "inward_id",
+      "value": "1"
+    },
+    {
+      "key": "invoice_id",
+      "value": "1"
+    },
+    {
+      "key": "dept_id",
+      "value": "1"
+    },
+    {
+      "key": "desg_id",
+      "value": "1"
+    },
+    {
+      "key": "shift_id",
+      "value": "1"
+    },
+    {
+      "key": "assignment_id",
+      "value": "1"
+    },
+    {
+      "key": "record_id",
+      "value": "1"
+    },
+    {
+      "key": "statement_id",
+      "value": "1"
+    },
+    {
+      "key": "appointment_id",
+      "value": "1"
+    },
+    {
+      "key": "topic_id",
+      "value": "1"
+    },
+    {
+      "key": "godown_id",
+      "value": "1"
+    },
+    {
+      "key": "batch_id",
+      "value": "1"
+    },
+    {
+      "key": "dispatch_id",
+      "value": "1"
+    },
+    {
+      "key": "qc_id",
+      "value": "1"
+    },
+    {
+      "key": "standard_id",
+      "value": "1"
+    },
+    {
+      "key": "item_id",
+      "value": "1"
+    },
+    {
+      "key": "id",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "List All Inward Tokens And Vehicles",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/inward/tokens",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "inward",
+            "tokens"
+          ],
+          "query": [
+            {
+              "key": "search",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "status",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "pending_unloading_only",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "include_cancelled",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "skip",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /inward/tokens]\nFetch all entered gate_tokens and vehicle numbers for the Inward Settlement\nand Godown Unloading dropdown / selector."
+      },
+      "response": []
+    },
+    {
+      "name": "List Godown Unloading Tokens And Vehicles",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/inward/godown-unloading/tokens",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "inward",
+            "godown-unloading",
+            "tokens"
+          ],
+          "query": [
+            {
+              "key": "search",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "status",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "pending_unloading_only",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "include_cancelled",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "skip",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /inward/godown-unloading/tokens]\nGodown Unloading section alias: returns all entered gate_tokens and vehicle numbers."
+      },
+      "response": []
+    },
+    {
+      "name": "Get Active Labor Rates",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/inward/rates/labor",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "inward",
+            "rates",
+            "labor"
+          ]
+        },
+        "description": "[GET /inward/rates/labor]\nGet active High-Let and Low-Let per-bag rates."
+      },
+      "response": []
+    },
+    {
+      "name": "Update Labor Rates",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/inward/rates/labor",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "inward",
+            "rates",
+            "labor"
+          ]
+        },
+        "description": "[PUT /inward/rates/labor]\nUpdate High-Let and Low-Let per-bag handling rates.\nAllowed for Owner, Supervisor, and Accounts.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"high_let_rate\": 50.0,\n  \"low_let_rate\": 50.0,\n  \"remarks\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Submit Initial Quality Check",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/inward/{{token}}/initial-qc",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "inward",
+            "{{token}}",
+            "initial-qc"
+          ]
+        },
+        "description": "[POST /inward/{token}/initial-qc]\nInitial Quality Check for loaded truck (Private Vendor).\nCaptures moisture %, ratio %, and manual Bata 1 (kg) deduction.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"moisture_percent\": 1000.0,\n  \"product_ratio_percent\": 1000.0,\n  \"bata_kg\": \"0.00\",\n  \"remarks\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Submit Post Unloading Quality Check",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/inward/{{token}}/final-qc",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "inward",
+            "{{token}}",
+            "final-qc"
+          ]
+        },
+        "description": "[POST /inward/{token}/final-qc]\nPost-Unloading Quality Check (Private Vendor).\nCaptures moisture %, ratio %, and manual Bata 2 (kg) deduction.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"moisture_percent\": 1000.0,\n  \"product_ratio_percent\": 1000.0,\n  \"bata_kg\": \"0.00\",\n  \"remarks\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Get Quality Check Summary",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/inward/{{token}}/qc-summary",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "inward",
+            "{{token}}",
+            "qc-summary"
+          ]
+        },
+        "description": "[GET /inward/{token}/qc-summary]\nView summary of all QC checks, display averages, and total Bata deduction."
+      },
+      "response": []
+    },
+    {
+      "name": "Upload Qc Sample Photo",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/inward/{{token}}/qc-photo",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "inward",
+            "{{token}}",
+            "qc-photo"
+          ]
+        },
+        "description": "[POST /inward/{token}/qc-photo]\nUpload grain sample or moisture-meter photo to Cloudinary and attach it to the QC record.",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "qc_stage",
+              "value": "INITIAL_QC",
+              "type": "text"
+            },
+            {
+              "key": "photo",
+              "value": "sample",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Edit Quality Check",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/inward/{{token}}/qc/{{qc_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "inward",
+            "{{token}}",
+            "qc",
+            "{{qc_id}}"
+          ]
+        },
+        "description": "[PATCH /inward/{token}/qc/{qc_id}]\nEdit a QC record (moisture %, ratio %, bata kg, remarks) BEFORE settlement invoice is finalized.\nAudit logged automatically.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"moisture_percent\": 1000.0,\n  \"product_ratio_percent\": 1000.0,\n  \"bata_kg\": 500.0,\n  \"remarks\": \"sample\",\n  \"reason\": \"QC correction by checker\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Delete Quality Check",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/inward/{{token}}/qc/{{qc_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "inward",
+            "{{token}}",
+            "qc",
+            "{{qc_id}}"
+          ],
+          "query": [
+            {
+              "key": "reason",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[DELETE /inward/{token}/qc/{qc_id}]\nSoft-delete a QC record BEFORE settlement invoice is finalized. Audit logged automatically."
+      },
+      "response": []
+    },
+    {
+      "name": "Submit Qc Decision",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/inward/{{token}}/qc-decision",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "inward",
+            "{{token}}",
+            "qc-decision"
+          ]
+        },
+        "description": "[POST /inward/{token}/qc-decision]\nSet QC decision (APPROVED, ON_HOLD, or REJECTED) with mandatory reason.\nON_HOLD / REJECTED flags the record for Admin review and updates inward entry status.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"qc_stage\": \"INITIAL_QC\",\n  \"decision\": \"APPROVED\",\n  \"reason\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Submit Godown Bag Counts And Generate Invoice1",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/inward/{{token}}/godown-unloading",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "inward",
+            "{{token}}",
+            "godown-unloading"
+          ]
+        },
+        "description": "[POST /inward/{token}/godown-unloading]\nRecord godown unloading bag counts (High-Let & Low-Let) and auto-generate Invoice 1 (Labor).",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"high_let_bags\": 1,\n  \"low_let_bags\": 1,\n  \"godown_number\": \"Godown-1\",\n  \"supervisor_notes\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Get Godown Unloading Details",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/inward/{{token}}/godown-unloading",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "inward",
+            "{{token}}",
+            "godown-unloading"
+          ]
+        },
+        "description": "[GET /inward/{token}/godown-unloading]\nFetch godown unloading bag counts and labor details."
+      },
+      "response": []
+    },
+    {
+      "name": "Record Tare Weighment",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/inward/{{token}}/tare-weighment",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "inward",
+            "{{token}}",
+            "tare-weighment"
+          ]
+        },
+        "description": "[POST /inward/{token}/tare-weighment]\nRecord empty truck Tare Weight (kg), generate Tare Slip, compute Net Weight,\nand generate Invoice 2 (Material Cost / Vendor Payable).",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"tare_weight_kg\": 500.0,\n  \"manual_override\": false,\n  \"operator_remarks\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Get Govt Tender Shortage Excess Status",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/inward/{{token}}/shortage-check",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "inward",
+            "{{token}}",
+            "shortage-check"
+          ]
+        },
+        "description": "[GET /inward/{token}/shortage-check]\nCheck shortage/excess comparison between Actual Net Weight and Challan Quantity.\nReturns RED_SHORTAGE, YELLOW_EXCESS, or GREEN_MATCH alert."
+      },
+      "response": []
+    },
+    {
+      "name": "Get Inward Invoices Overview",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/inward/{{token}}/invoices",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "inward",
+            "{{token}}",
+            "invoices"
+          ]
+        },
+        "description": "[GET /inward/{token}/invoices]\nFetch both Invoice 1 (Labor) and Invoice 2 (Material/Vendor) with full details and shortage status."
+      },
+      "response": []
+    },
+    {
+      "name": "List All Inward Invoices",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/inward/invoices/all",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "inward",
+            "invoices",
+            "all"
+          ],
+          "query": [
+            {
+              "key": "channel",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "status",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "invoice_type",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "skip",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /inward/invoices/all]\nSearchable and filterable list of all inward invoices for Accounts dashboard."
+      },
+      "response": []
+    },
+    {
+      "name": "Get Single Inward Invoice Details",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/inward/invoices/{{invoice_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "inward",
+            "invoices",
+            "{{invoice_id}}"
+          ]
+        },
+        "description": "[GET /inward/invoices/{invoice_id}]\nFetch single invoice details with itemized calculation and audit trail."
+      },
+      "response": []
+    },
+    {
+      "name": "Manual Override Inward Invoice",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/inward/invoices/{{invoice_id}}/manual-override",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "inward",
+            "invoices",
+            "{{invoice_id}}",
+            "manual-override"
+          ]
+        },
+        "description": "[PATCH /inward/invoices/{invoice_id}/manual-override]\nAccounts Manual Override API.\nAllows overriding weights, bag counts, rates, bata, or total amounts with audit logging.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"override_net_weight_kg\": 500.0,\n  \"override_rate_per_kg\": 50.0,\n  \"override_high_let_bags\": 1,\n  \"override_low_let_bags\": 1,\n  \"override_high_let_rate\": 50.0,\n  \"override_low_let_rate\": 50.0,\n  \"override_bata_kg\": 500.0,\n  \"override_total_amount\": 1000.0,\n  \"adjustment_reason\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Finalize Inward And Approve Payment",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/inward/{{token}}/finalize-settlement",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "inward",
+            "{{token}}",
+            "finalize-settlement"
+          ]
+        },
+        "description": "[POST /inward/{token}/finalize-settlement]\nFinalize inward entry: locks invoices, approves payment, transitions status to INWARD_COMPLETED.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"approval_notes\": \"sample\",\n  \"payment_mode\": \"BANK_TRANSFER\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    }
+  ]
+}

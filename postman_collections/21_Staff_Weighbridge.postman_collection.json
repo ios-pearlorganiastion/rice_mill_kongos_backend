@@ -1,0 +1,970 @@
+{
+  "info": {
+    "name": "Kongos CRM - 21. Staff - Weighbridge",
+    "_postman_id": "c0000000-0000-4000-8000-000000000021",
+    "description": "Module collection for 'Staff - Weighbridge' (23 endpoints). Import 00_Kongos_CRM.postman_environment.json to share {access_token} across all collections.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "login_email",
+      "value": "gaurav-saini@pearlorganisation.com"
+    },
+    {
+      "key": "login_password",
+      "value": "12345678"
+    },
+    {
+      "key": "email_otp",
+      "value": ""
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    },
+    {
+      "key": "user_id",
+      "value": "1"
+    },
+    {
+      "key": "party_id",
+      "value": "1"
+    },
+    {
+      "key": "buyer_id",
+      "value": "1"
+    },
+    {
+      "key": "bank_account_id",
+      "value": "1"
+    },
+    {
+      "key": "token",
+      "value": "1"
+    },
+    {
+      "key": "inward_id",
+      "value": "1"
+    },
+    {
+      "key": "invoice_id",
+      "value": "1"
+    },
+    {
+      "key": "dept_id",
+      "value": "1"
+    },
+    {
+      "key": "desg_id",
+      "value": "1"
+    },
+    {
+      "key": "shift_id",
+      "value": "1"
+    },
+    {
+      "key": "assignment_id",
+      "value": "1"
+    },
+    {
+      "key": "record_id",
+      "value": "1"
+    },
+    {
+      "key": "statement_id",
+      "value": "1"
+    },
+    {
+      "key": "appointment_id",
+      "value": "1"
+    },
+    {
+      "key": "topic_id",
+      "value": "1"
+    },
+    {
+      "key": "godown_id",
+      "value": "1"
+    },
+    {
+      "key": "batch_id",
+      "value": "1"
+    },
+    {
+      "key": "dispatch_id",
+      "value": "1"
+    },
+    {
+      "key": "qc_id",
+      "value": "1"
+    },
+    {
+      "key": "standard_id",
+      "value": "1"
+    },
+    {
+      "key": "item_id",
+      "value": "1"
+    },
+    {
+      "key": "id",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "Get Weighbridge Dashboard",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/weighbridge/dashboard",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "weighbridge",
+            "dashboard"
+          ],
+          "query": [
+            {
+              "key": "date",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /staff/weighbridge/dashboard]\nWeighbridge Operator Dashboard:\nReturns total completed weighments (all-time & daily), gross/tare counts,\nthe logged-in operator's own completion counts, active pending queues, and net weights."
+      },
+      "response": []
+    },
+    {
+      "name": "Lookup For Weighment",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/weighbridge/operations/lookup/{{identifier}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "weighbridge",
+            "operations",
+            "lookup",
+            "{{identifier}}"
+          ]
+        },
+        "description": "[GET /staff/weighbridge/operations/lookup/{identifier}]\nLook up gate token or vehicle registration number when barcode is scanned or entered.\nReturns vehicle information, declared quantity, current inward status, and next weighment action."
+      },
+      "response": []
+    },
+    {
+      "name": "Record Gross Weighment",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/weighbridge/operations/gross-weighment",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "weighbridge",
+            "operations",
+            "gross-weighment"
+          ]
+        },
+        "description": "[POST /staff/weighbridge/operations/gross-weighment]\nRecord Gross Weight (loaded vehicle on arrival).\nGenerates gross weighment slip and updates inward status to 'WEIGHMENT_GROSS_DONE'.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"gate_token\": \"sample\",\n  \"vehicle_number\": \"sample\",\n  \"gross_weight\": 500.0,\n  \"mandi_name\": \"Sample Name\",\n  \"tender_number\": \"sample\",\n  \"unit_price\": 1000.0,\n  \"slip_number\": \"sample\",\n  \"is_manual_override\": false,\n  \"remarks\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Record Tare Weighment",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/weighbridge/operations/tare-weighment",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "weighbridge",
+            "operations",
+            "tare-weighment"
+          ]
+        },
+        "description": "[POST /staff/weighbridge/operations/tare-weighment]\nRecord Tare Weight (empty vehicle after unloading).\nAutomatically computes Net Weight (Gross - Tare), converts to Quintals and MT,\nand checks for weight discrepancies against declared/expected quantity.\nUpdates inward status to 'WEIGHMENT_TARE_DONE'.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"gate_token\": \"sample\",\n  \"vehicle_number\": \"sample\",\n  \"tare_weight\": 500.0,\n  \"slip_number\": \"sample\",\n  \"is_manual_override\": false,\n  \"remarks\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "List Weighment Records",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/weighbridge/operations/records",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "weighbridge",
+            "operations",
+            "records"
+          ],
+          "query": [
+            {
+              "key": "has_discrepancy",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "discrepancy_status",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "status",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "search",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "start_date",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "end_date",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "skip",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /staff/weighbridge/operations/records]\nList historical and active weighment records with date and discrepancy filters."
+      },
+      "response": []
+    },
+    {
+      "name": "Get Weighment Record",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/weighbridge/operations/records/{{record_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "weighbridge",
+            "operations",
+            "records",
+            "{{record_id}}"
+          ]
+        },
+        "description": "[GET /staff/weighbridge/operations/records/{record_id}]\nGet a single weighment record by its primary key ID."
+      },
+      "response": []
+    },
+    {
+      "name": "Get Weighbridge Slip",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/weighbridge/operations/slips/{{identifier}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "weighbridge",
+            "operations",
+            "slips",
+            "{{identifier}}"
+          ]
+        },
+        "description": "[GET /staff/weighbridge/operations/slips/{identifier}]\nGenerate printable Weighbridge Slip / Certificate.\nIdentifier can be Gate Token, Gross Slip Number, or Tare Slip Number.\nIncludes visual Code 128 barcode and complete weights breakdown."
+      },
+      "response": []
+    },
+    {
+      "name": "Get Pending Gross Queue",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/weighbridge/operations/queue/pending-gross",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "weighbridge",
+            "operations",
+            "queue",
+            "pending-gross"
+          ]
+        },
+        "description": "[GET /staff/weighbridge/operations/queue/pending-gross]\nLive queue of vehicles registered at Gate Guard awaiting Gross Weighment."
+      },
+      "response": []
+    },
+    {
+      "name": "Get Pending Tare Queue",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/weighbridge/operations/queue/pending-tare",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "weighbridge",
+            "operations",
+            "queue",
+            "pending-tare"
+          ]
+        },
+        "description": "[GET /staff/weighbridge/operations/queue/pending-tare]\nLive queue of vehicles that completed Gross Weighment and are awaiting Tare Weighment."
+      },
+      "response": []
+    },
+    {
+      "name": "Review Discrepancy",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/weighbridge/operations/records/{{record_id}}/review-discrepancy",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "weighbridge",
+            "operations",
+            "records",
+            "{{record_id}}",
+            "review-discrepancy"
+          ]
+        },
+        "description": "[POST /staff/weighbridge/operations/records/{record_id}/review-discrepancy]\nAdmin / Owner review for weight discrepancy (Approve or Reject with review notes).",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"action\": \"sample\",\n  \"notes\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Register Inward Truck",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/weighbridge/inward/register",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "weighbridge",
+            "inward",
+            "register"
+          ]
+        },
+        "description": "[POST /staff/weighbridge/inward/register]\nStep 1: Weighbridge Operator registers truck on arrival with gross weight,\nopen material_type, open expected_quantity_unit, and procurement details.\nGenerates gate_token (e.g. GIN-20261116-0001) and initial gross slip.\nStatus set to WEIGHBRIDGE_REGISTERED.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"vehicle_number\": \"sample\",\n  \"driver_name\": \"Sample Name\",\n  \"material_type\": \"sample\",\n  \"expected_quantity_unit\": \"Quintals\",\n  \"arrival_date_time\": \"2026-12-18\",\n  \"transporter_name\": \"Sample Name\",\n  \"procurement_channel\": \"sample\",\n  \"gross_weight\": 500.0,\n  \"remarks\": \"sample\",\n  \"challan_number\": \"sample\",\n  \"private_procurement_details\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "List Inward Trucks",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/weighbridge/inward/list",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "weighbridge",
+            "inward",
+            "list"
+          ],
+          "query": [
+            {
+              "key": "status",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "search",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "skip",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /staff/weighbridge/inward/list]\nList trucks registered in inward workflow with current stage status,\nprintable slip data, and Code 128 barcode image."
+      },
+      "response": []
+    },
+    {
+      "name": "Get Inward Truck",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/weighbridge/inward/{{identifier}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "weighbridge",
+            "inward",
+            "{{identifier}}"
+          ]
+        },
+        "description": "[GET /staff/weighbridge/inward/{identifier}]\nFetch truck details (with printable slip and barcode) by gate token, slip number, or vehicle number."
+      },
+      "response": []
+    },
+    {
+      "name": "Update Inward Truck",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/weighbridge/inward/{{identifier}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "weighbridge",
+            "inward",
+            "{{identifier}}"
+          ]
+        },
+        "description": "[PATCH /staff/weighbridge/inward/{identifier}]\nEdit a weighbridge inward registration record.\nAllowed ONLY when the entry status is 'WEIGHBRIDGE_REGISTERED'.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"vehicle_number\": \"sample\",\n  \"driver_name\": \"Sample Name\",\n  \"material_type\": \"sample\",\n  \"expected_quantity_unit\": \"sample\",\n  \"arrival_date_time\": \"2026-12-18\",\n  \"transporter_name\": \"Sample Name\",\n  \"procurement_channel\": \"sample\",\n  \"gross_weight\": 500.0,\n  \"remarks\": \"sample\",\n  \"challan_number\": \"sample\",\n  \"private_procurement_details\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Delete Inward Truck",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/weighbridge/inward/{{identifier}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "weighbridge",
+            "inward",
+            "{{identifier}}"
+          ]
+        },
+        "description": "[DELETE /staff/weighbridge/inward/{identifier}]\nDelete a weighbridge inward registration record.\nAllowed ONLY when the entry status is 'WEIGHBRIDGE_REGISTERED'."
+      },
+      "response": []
+    },
+    {
+      "name": "Update Inward Mandi",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/weighbridge/inward/{{identifier}}/mandi",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "weighbridge",
+            "inward",
+            "{{identifier}}",
+            "mandi"
+          ]
+        },
+        "description": "[PATCH /staff/weighbridge/inward/{identifier}/mandi]\nStep 3: Supervisor updates Mandi Name against existing inward token.\nUpdates status to SUPERVISOR_UPDATED.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"mandi_name\": \"Sample Name\",\n  \"remarks\": \"sample\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Register",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/weighbridge/register",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "weighbridge",
+            "register"
+          ]
+        },
+        "description": "[POST /staff/weighbridge/register]",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "name",
+              "value": "Sample Name",
+              "type": "text"
+            },
+            {
+              "key": "mobile",
+              "value": "9876543210",
+              "type": "text"
+            },
+            {
+              "key": "address",
+              "value": "sample",
+              "type": "text"
+            },
+            {
+              "key": "email",
+              "value": "user@kongos.com",
+              "type": "text"
+            },
+            {
+              "key": "profile_pic",
+              "value": "sample",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Me",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/weighbridge/me",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "weighbridge",
+            "me"
+          ]
+        },
+        "description": "[GET /staff/weighbridge/me]"
+      },
+      "response": []
+    },
+    {
+      "name": "List All",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/weighbridge",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "weighbridge"
+          ]
+        },
+        "description": "[GET /staff/weighbridge]"
+      },
+      "response": []
+    },
+    {
+      "name": "Get One",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/weighbridge/{{user_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "weighbridge",
+            "{{user_id}}"
+          ]
+        },
+        "description": "[GET /staff/weighbridge/{user_id}]"
+      },
+      "response": []
+    },
+    {
+      "name": "Update",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/weighbridge/{{user_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "weighbridge",
+            "{{user_id}}"
+          ]
+        },
+        "description": "[PATCH /staff/weighbridge/{user_id}]",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "name",
+              "value": "Sample Name",
+              "type": "text"
+            },
+            {
+              "key": "email",
+              "value": "user@kongos.com",
+              "type": "text"
+            },
+            {
+              "key": "mobile",
+              "value": "9876543210",
+              "type": "text"
+            },
+            {
+              "key": "address",
+              "value": "sample",
+              "type": "text"
+            },
+            {
+              "key": "profile_pic",
+              "value": "sample",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Remove",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/weighbridge/{{user_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "weighbridge",
+            "{{user_id}}"
+          ]
+        },
+        "description": "[DELETE /staff/weighbridge/{user_id}]"
+      },
+      "response": []
+    },
+    {
+      "name": "Set Status",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/weighbridge/{{user_id}}/status",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "weighbridge",
+            "{{user_id}}",
+            "status"
+          ]
+        },
+        "description": "[PATCH /staff/weighbridge/{user_id}/status]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"is_active\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    }
+  ]
+}

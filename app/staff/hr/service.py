@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.models import Role, User
 from app.auth.service import _get_role_profile_model_map
+from app.core.security import hash_password
 from app.staff.base_service import StaffService, clean_optional, profile_fields, resolve_media_url
 from app.staff.hr.models import Department, Designation, HRProfile
 from app.staff.hr.schemas import (
@@ -14,6 +15,9 @@ from app.staff.hr.schemas import (
     DesignationOut,
     DesignationUpdate,
     MasterStaffListItem,
+    RoleCreate,
+    RoleOut,
+    RoleUpdate,
     StaffHireCreate,
     StaffHireOut,
     UniversalStaffDetailOut,
@@ -67,48 +71,100 @@ class HRManagementService:
         aadhar_image: UploadFile | None = None,
         pan_card_image: UploadFile | None = None,
     ) -> StaffHireOut:
-        target_service = get_service_for_role(data.role)
-        profile = target_service.register(
-            db,
-            name=data.name,
-            mobile=data.mobile,
-            address=data.address,
-            email=clean_optional(data.email),
-            password=clean_optional(data.password),
-            profile_pic=profile_pic or clean_optional(data.profile_pic),
-            aadhar_image=aadhar_image or clean_optional(data.aadhar_image),
-            pan_card_image=pan_card_image or clean_optional(data.pan_card_image),
-            bank_name=clean_optional(data.bank_name),
-            account_number=clean_optional(data.account_number),
-            ifsc_code=clean_optional(data.ifsc_code),
-            department_id=data.department_id,
-            designation_id=data.designation_id,
+        clean_role = data.role.strip().lower().replace("-", "_").replace(" ", "_")
+        try:
+            target_service = get_service_for_role(clean_role)
+        except ValueError:
+            target_service = None
+
+        if target_service is not None:
+            profile = target_service.register(
+                db,
+                name=data.name,
+                mobile=data.mobile,
+                address=data.address,
+                email=clean_optional(data.email),
+                password=clean_optional(data.password),
+                profile_pic=profile_pic or clean_optional(data.profile_pic),
+                aadhar_image=aadhar_image or clean_optional(data.aadhar_image),
+                pan_card_image=pan_card_image or clean_optional(data.pan_card_image),
+                bank_name=clean_optional(data.bank_name),
+                account_number=clean_optional(data.account_number),
+                ifsc_code=clean_optional(data.ifsc_code),
+                department_id=data.department_id,
+                designation_id=data.designation_id,
+                created_by=created_by,
+            )
+            fields = profile_fields(profile)
+            dept_name, desg_name = self._resolve_dept_desg_names(
+                db, getattr(profile, "department_id", None), getattr(profile, "designation_id", None)
+            )
+            user = profile.user
+            return StaffHireOut(
+                id=fields["id"],
+                name=fields["name"],
+                email=fields["email"],
+                mobile=fields["mobile"],
+                address=fields["address"],
+                profile_pic_url=fields["profile_pic_url"],
+                aadhar_image_url=fields["aadhar_image_url"],
+                pan_card_image_url=fields["pan_card_image_url"],
+                bank_name=fields["bank_name"],
+                account_number=fields["account_number"],
+                ifsc_code=fields["ifsc_code"],
+                department_id=getattr(profile, "department_id", None),
+                department_name=dept_name,
+                designation_id=getattr(profile, "designation_id", None),
+                designation_name=desg_name,
+                role=fields["role"],
+                role_display=user.role.display_name if user and user.role else fields["role"],
+                is_active=fields["is_active"],
+            )
+
+        # Support custom roles created via POST /staff/hr/roles
+        role_row = db.query(Role).filter(Role.name == clean_role, Role.is_deleted.is_(False)).first()
+        if not role_row or clean_role in ("owner", "admin"):
+            raise ValueError(f"Role '{data.role}' not found. Add it via POST /staff/hr/roles first.")
+
+        import uuid
+        clean_email = clean_optional(data.email)
+        if clean_email:
+            clean_email = clean_email.lower()
+            if db.query(User).filter(User.email == clean_email).first():
+                raise ValueError("This email already exists")
+        clean_mobile = data.mobile.strip()
+        if db.query(User).filter(User.mobile == clean_mobile, User.is_deleted.is_(False)).first():
+            raise ValueError("This mobile number already exists")
+
+        raw_pwd = clean_optional(data.password) or uuid.uuid4().hex[:16]
+        user = User(
+            username=f"{clean_role[:8]}_{uuid.uuid4().hex[:10]}",
+            full_name=data.name.strip(),
+            email=clean_email,
+            mobile=clean_mobile,
+            password_hash=hash_password(raw_pwd),
+            role_id=role_row.id,
+            is_active=True,
             created_by=created_by,
+            updated_by=created_by,
         )
-        fields = profile_fields(profile)
-        dept_name, desg_name = self._resolve_dept_desg_names(
-            db, getattr(profile, "department_id", None), getattr(profile, "designation_id", None)
-        )
-        user = profile.user
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+        dept_name, desg_name = self._resolve_dept_desg_names(db, data.department_id, data.designation_id)
         return StaffHireOut(
-            id=fields["id"],
-            name=fields["name"],
-            email=fields["email"],
-            mobile=fields["mobile"],
-            address=fields["address"],
-            profile_pic_url=fields["profile_pic_url"],
-            aadhar_image_url=fields["aadhar_image_url"],
-            pan_card_image_url=fields["pan_card_image_url"],
-            bank_name=fields["bank_name"],
-            account_number=fields["account_number"],
-            ifsc_code=fields["ifsc_code"],
-            department_id=getattr(profile, "department_id", None),
+            id=user.id,
+            name=user.full_name,
+            email=user.email,
+            mobile=user.mobile or clean_mobile,
+            address=data.address.strip(),
+            department_id=data.department_id,
             department_name=dept_name,
-            designation_id=getattr(profile, "designation_id", None),
+            designation_id=data.designation_id,
             designation_name=desg_name,
-            role=fields["role"],
-            role_display=user.role.display_name if user and user.role else fields["role"],
-            is_active=fields["is_active"],
+            role=role_row.name,
+            role_display=role_row.display_name or role_row.name,
+            is_active=user.is_active,
         )
 
     def _resolve_dept_desg_names(
@@ -561,6 +617,102 @@ class HRManagementService:
         desg.updated_by = user_id
         db.commit()
         return {"detail": f"Designation '{desg.name}' deleted successfully"}
+
+    # ---------------- Role Management (Admin / HR / Owner) ---------------- #
+
+    SYSTEM_ROLES = [
+        ("owner", "Owner / Super Admin"),
+        ("admin", "Admin"),
+        ("checker", "Superior / Checker"),
+        ("accounts", "Accounts"),
+        ("hr", "HR"),
+        ("gate_guard", "Gate Guard"),
+        ("godown_incharge", "Godown Incharge"),
+        ("supervisor", "Supervisor"),
+        ("packaging", "Packaging"),
+        ("sales_dispatch_incharge", "Sales & Dispatch Incharge"),
+        ("weighbridge", "Weighbridge Incharge"),
+    ]
+
+    def ensure_builtin_roles(self, db: Session) -> None:
+        existing = {r.name: r for r in db.query(Role).all()}
+        changed = False
+        for rname, dname in self.SYSTEM_ROLES:
+            if rname not in existing:
+                db.add(Role(name=rname, display_name=dname))
+                changed = True
+            elif existing[rname].is_deleted:
+                existing[rname].is_deleted = False
+                changed = True
+        if changed:
+            db.commit()
+
+    def _role_out(self, r: Role) -> RoleOut:
+        sys_names = {n for n, _ in self.SYSTEM_ROLES}
+        return RoleOut(
+            id=r.id,
+            name=r.name,
+            display_name=r.display_name,
+            is_system=r.name in sys_names,
+            created_at=r.created_at,
+        )
+
+    def list_roles(self, db: Session) -> list[RoleOut]:
+        self.ensure_builtin_roles(db)
+        rows = db.query(Role).filter(Role.is_deleted.is_(False)).order_by(Role.id.asc()).all()
+        return [self._role_out(r) for r in rows]
+
+    def create_role(self, db: Session, data: RoleCreate, user_id: int) -> RoleOut:
+        clean_name = data.name.strip().lower().replace("-", "_").replace(" ", "_")
+        if not clean_name:
+            raise ValueError("Role name cannot be empty")
+        display = clean_optional(data.display_name) or clean_name.replace("_", " ").title()
+        existing = db.query(Role).filter(Role.name == clean_name).first()
+        if existing:
+            if not existing.is_deleted:
+                raise ValueError(f"Role '{clean_name}' already exists.")
+            existing.is_deleted = False
+            existing.display_name = display
+            existing.updated_by = user_id
+            db.commit()
+            db.refresh(existing)
+            return self._role_out(existing)
+
+        role = Role(
+            name=clean_name,
+            display_name=display,
+            created_by=user_id,
+            updated_by=user_id,
+        )
+        db.add(role)
+        db.commit()
+        db.refresh(role)
+        return self._role_out(role)
+
+    def update_role(self, db: Session, role_id: int, data: RoleUpdate, user_id: int) -> RoleOut:
+        role = db.query(Role).filter(Role.id == role_id, Role.is_deleted.is_(False)).first()
+        if not role:
+            raise LookupError(f"Role #{role_id} not found.")
+        if data.display_name is not None:
+            role.display_name = data.display_name.strip()
+        role.updated_by = user_id
+        db.commit()
+        db.refresh(role)
+        return self._role_out(role)
+
+    def delete_role(self, db: Session, role_id: int, user_id: int) -> dict:
+        role = db.query(Role).filter(Role.id == role_id, Role.is_deleted.is_(False)).first()
+        if not role:
+            raise LookupError(f"Role #{role_id} not found.")
+        if role.name in {n for n, _ in self.SYSTEM_ROLES}:
+            raise ValueError(f"Built-in system role '{role.name}' cannot be deleted.")
+        active_users = db.query(User).filter(User.role_id == role.id, User.is_deleted.is_(False)).count()
+        if active_users > 0:
+            raise ValueError(f"Cannot delete role '{role.name}' because {active_users} active user(s) are assigned to it.")
+        role.is_deleted = True
+        role.updated_by = user_id
+        db.commit()
+        return {"detail": f"Role '{role.name}' deleted successfully"}
 
 
 hr_management_service = HRManagementService()
