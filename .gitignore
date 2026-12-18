@@ -3,6 +3,7 @@ venv/
 __pycache__/
 *.pyc
 uploads/
+postman_collections/
 
 # Ignore all local development, testing, generator, and personal scripts
 # while keeping core database seeders tracked
