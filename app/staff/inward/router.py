@@ -25,6 +25,9 @@ from app.staff.inward.schemas import (
     InwardFinalizeRequest,
     InwardInvoiceSummaryItem,
     InwardTokenListResponse,
+    VehicleCreate,
+    VehicleOut,
+    FarmerPurchaseHistoryOut,
 )
 from app.staff.inward.service import inward_service
 
@@ -455,14 +458,15 @@ def manual_override_inward_invoice(
     invoice_id: int,
     data: InvoiceManualOverrideRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles("accounts", "admin", "owner")),
+    current_user: User = Depends(require_roles("supervisor", "accounts", "admin", "owner")),
 ):
     """
-    Accounts Manual Override API.
-    Allows overriding weights, bag counts, rates, bata, or total amounts with audit logging.
+    Set or override weights, bag counts, rate_per_kg, bata, or total amounts with audit logging.
+    Supervisor can update draft invoices before finalization; Accounts/Admin/Owner can override anytime.
     """
     try:
-        inv = inward_service.manual_override_invoice(db, invoice_id, data, current_user.id)
+        role_name = current_user.role.name if current_user.role else "accounts"
+        inv = inward_service.manual_override_invoice(db, invoice_id, data, current_user.id, user_role=role_name)
         return inward_service._format_invoice_out(inv)
     except LookupError as e:
         raise _not_found(e)
@@ -486,3 +490,37 @@ def finalize_inward_and_approve_payment(
         raise _not_found(e)
     except ValueError as e:
         raise _bad_request(e)
+
+
+# ---------- Vehicle Master & Farmer Purchase History ----------
+@router.post("/vehicles", response_model=VehicleOut, status_code=status.HTTP_201_CREATED)
+def create_vehicle(
+    data: VehicleCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("gate_guard", "supervisor", "admin", "owner")),
+):
+    try:
+        return inward_service.create_vehicle(db, data.model_dump(), current_user.id)
+    except ValueError as e:
+        raise _bad_request(e)
+
+
+@router.get("/vehicles", response_model=list[VehicleOut])
+def list_vehicles(
+    search: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("gate_guard", "weighbridge", "supervisor", "accounts", "admin", "owner")),
+):
+    return inward_service.list_vehicles(db, search=search)
+
+
+@router.get("/farmers/{party_id}/history", response_model=FarmerPurchaseHistoryOut)
+def get_farmer_purchase_history(
+    party_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("accounts", "supervisor", "admin", "owner")),
+):
+    try:
+        return inward_service.get_farmer_purchase_history(db, party_id)
+    except LookupError as e:
+        raise _not_found(e)

@@ -70,6 +70,7 @@ class MillingOutput(Base, AuditMixin):
     output_type: Mapped[str] = mapped_column(String(30), nullable=False, index=True)  # HEAD_RICE, BROKEN_RICE, HUSK, BRAN, DUST
     grade: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
     quantity_kg: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    packed_kg: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
     yield_percent: Mapped[Decimal] = mapped_column(Numeric(6, 2), default=Decimal("0.00"), nullable=False)
     unit_price: Mapped[Decimal] = mapped_column(Numeric(10, 2), default=Decimal("0.00"), nullable=False)
     disposition_status: Mapped[str] = mapped_column(String(30), default="STOCK", nullable=False)  # STOCK, SALE, RE_MILLING, FUEL, OIL_EXTRACTION, DISPOSAL

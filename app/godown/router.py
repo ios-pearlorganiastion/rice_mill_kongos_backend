@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -9,6 +10,7 @@ from app.core.database import get_db
 from app.godown.schemas import (
     FifoAllocationOut,
     FifoIssueRequest,
+    GodownAnalyticsRow,
     GodownCreate,
     GodownMovementOut,
     GodownOut,
@@ -42,6 +44,8 @@ def _lot_out(lot) -> PaddyLotOut:
         moisture_percent=lot.moisture_percent,
         initial_kg=lot.initial_kg,
         available_kg=lot.available_kg,
+        initial_bags=lot.initial_bags,
+        available_bags=lot.available_bags,
         received_date=lot.received_date,
         status=lot.status,
         notes=lot.notes,
@@ -152,3 +156,21 @@ def godown_summary(
     _: User = Depends(require_roles(*GODOWN_ROLES)),
 ):
     return godown_service.stock_summary(db)
+
+
+@router.get("/analytics", response_model=list[GodownAnalyticsRow])
+def godown_to_machine_analytics(
+    period: str = Query(default="daily", description="daily, weekly, or monthly"),
+    godown_id: Optional[int] = Query(default=None),
+    from_date: Optional[date] = Query(default=None),
+    to_date: Optional[date] = Query(default=None),
+    db: Session = Depends(get_db),
+    _: User = Depends(require_roles(*GODOWN_ROLES)),
+):
+    """Daily, weekly, and monthly tracking of paddy received per godown and issued to each machine."""
+    try:
+        return godown_service.godown_to_machine_analytics(
+            db, period=period, godown_id=godown_id, from_date=from_date, to_date=to_date
+        )
+    except ValueError as e:
+        raise _err(e)

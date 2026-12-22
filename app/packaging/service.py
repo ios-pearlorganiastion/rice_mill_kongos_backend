@@ -5,7 +5,7 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.godown.models import Godown
-from app.milling.models import MillingBatch
+from app.milling.models import MillingBatch, MillingOutput
 from app.packaging.models import (
     FinishedGoodsItem,
     FinishedStockBatch,
@@ -181,6 +181,35 @@ class PackagingService:
             raise ValueError("net_weight_kg must be greater than zero")
 
         wt_dec = Decimal(str(net_wt)).quantize(Decimal("0.01"))
+        if data.get("milling_batch_id"):
+            rice_outputs = (
+                db.query(MillingOutput)
+                .filter(
+                    MillingOutput.batch_id == data["milling_batch_id"],
+                    MillingOutput.output_type.in_(["HEAD_RICE", "BROKEN_RICE"]),
+                )
+                .order_by(MillingOutput.id.asc())
+                .with_for_update()
+                .all()
+            )
+            unpacked_avail = sum(
+                (o.quantity_kg - (o.packed_kg or Decimal("0.00")) for o in rice_outputs),
+                Decimal("0.00"),
+            )
+            if wt_dec > unpacked_avail:
+                raise ValueError(
+                    f"Cannot pack {wt_dec} kg: only {unpacked_avail} kg unpacked rice remains in milling batch {data['milling_batch_id']}"
+                )
+            rem_to_pack = wt_dec
+            for o in rice_outputs:
+                if rem_to_pack <= Decimal("0.00"):
+                    break
+                cur_packed = o.packed_kg or Decimal("0.00")
+                room = (o.quantity_kg - cur_packed).quantize(Decimal("0.01"))
+                take = min(room, rem_to_pack).quantize(Decimal("0.01"))
+                o.packed_kg = (cur_packed + take).quantize(Decimal("0.01"))
+                rem_to_pack = (rem_to_pack - take).quantize(Decimal("0.01"))
+
         p_date = data.get("packed_date") or date.today()
         batch = FinishedStockBatch(
             batch_number=_next_num(db, FinishedStockBatch, "batch_number", "FGB", p_date),

@@ -1,6 +1,10 @@
+import csv
+import io
+from datetime import date
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.auth.deps import require_roles
@@ -12,6 +16,8 @@ from app.milling.schemas import (
     MillingBatchCreate,
     MillingBatchOut,
     MillingCompleteRequest,
+    MillingOutputStockItem,
+    MillingProductionSummaryOut,
 )
 from app.milling.service import milling_service
 
@@ -104,3 +110,44 @@ def list_batches(
         _batch_out(b)
         for b in milling_service.list_batches(db, machine_id=machine_id, shift_id=shift_id, status=status_filter)
     ]
+
+
+@router.get("/output-stock", response_model=list[MillingOutputStockItem])
+def get_milling_output_stock(
+    output_type: Optional[str] = Query(default=None, description="HEAD_RICE, BROKEN_RICE, HUSK, BRAN, DUST"),
+    available_only: bool = Query(default=True),
+    db: Session = Depends(get_db),
+    _: User = Depends(require_roles(*MILLING_ROLES)),
+):
+    """Live unpacked/available stock across Head Rice, Broken Rice, Husk, Bran, and Dust."""
+    return milling_service.list_output_stock(db, output_type=output_type, available_only=available_only)
+
+
+@router.get("/reports/production-summary")
+def get_production_summary(
+    from_date: Optional[date] = Query(default=None),
+    to_date: Optional[date] = Query(default=None),
+    machine_id: Optional[int] = Query(default=None),
+    shift_id: Optional[int] = Query(default=None),
+    export_format: str = Query(default="json", alias="format", description="json or csv"),
+    db: Session = Depends(get_db),
+    _: User = Depends(require_roles(*MILLING_ROLES)),
+):
+    """Shift-wise and Machine-wise milling production & recovery summary (JSON or CSV)."""
+    summary = milling_service.production_summary(
+        db, from_date=from_date, to_date=to_date, machine_id=machine_id, shift_id=shift_id
+    )
+    if export_format.lower() == "csv":
+        buf = io.StringIO()
+        writer = csv.writer(buf)
+        writer.writerow(["GroupType", "Name", "Batches", "InputKg", "OutputKg", "HeadRiceRecovery%", "HeadRiceKg", "BrokenRiceKg", "HuskKg", "BranKg", "DustKg"])
+        for gtype, rows in [("MACHINE", summary["by_machine"]), ("SHIFT", summary["by_shift"])]:
+            for r in rows:
+                writer.writerow([gtype, r["group_name"], r["batches_count"], r["total_input_kg"], r["total_output_kg"], r["avg_head_rice_recovery_percent"], r["head_rice_kg"], r["broken_rice_kg"], r["husk_kg"], r["bran_kg"], r["dust_kg"]])
+        buf.seek(0)
+        return StreamingResponse(
+            iter([buf.getvalue()]),
+            media_type="text/csv",
+            headers={"Content-Disposition": "attachment; filename=milling_production_summary.csv"},
+        )
+    return MillingProductionSummaryOut(**summary)

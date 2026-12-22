@@ -174,5 +174,148 @@ class MillingService:
             q = q.filter(MillingBatch.status == status.upper())
         return q.order_by(MillingBatch.batch_date.desc(), MillingBatch.id.desc()).all()
 
+    def list_output_stock(
+        self,
+        db: Session,
+        output_type: Optional[str] = None,
+        available_only: bool = True,
+    ) -> list[dict]:
+        q = (
+            db.query(MillingOutput, MillingBatch)
+            .join(MillingBatch, MillingOutput.batch_id == MillingBatch.id)
+            .filter(MillingBatch.is_deleted.is_(False), MillingBatch.status == "COMPLETED")
+        )
+        if output_type:
+            q = q.filter(MillingOutput.output_type == output_type.upper())
+        rows = q.order_by(MillingBatch.batch_date.asc(), MillingOutput.id.asc()).all()
+        out = []
+        for mo, mb in rows:
+            avail = (mo.quantity_kg - (mo.packed_kg or Decimal("0.00"))).quantize(Decimal("0.01"))
+            if available_only and avail <= Decimal("0.00"):
+                continue
+            out.append(
+                {
+                    "output_id": mo.id,
+                    "batch_id": mb.id,
+                    "batch_number": mb.batch_number,
+                    "batch_date": mb.batch_date,
+                    "output_type": mo.output_type,
+                    "grade": mo.grade,
+                    "quantity_kg": mo.quantity_kg,
+                    "packed_kg": mo.packed_kg or Decimal("0.00"),
+                    "available_kg": avail,
+                    "disposition_status": mo.disposition_status,
+                }
+            )
+        return out
+
+    def production_summary(
+        self,
+        db: Session,
+        *,
+        from_date: Optional[date] = None,
+        to_date: Optional[date] = None,
+        machine_id: Optional[int] = None,
+        shift_id: Optional[int] = None,
+    ) -> dict:
+        q = db.query(MillingBatch).filter(MillingBatch.is_deleted.is_(False), MillingBatch.status == "COMPLETED")
+        if from_date:
+            q = q.filter(MillingBatch.batch_date >= from_date)
+        if to_date:
+            q = q.filter(MillingBatch.batch_date <= to_date)
+        if machine_id:
+            q = q.filter(MillingBatch.machine_id == machine_id)
+        if shift_id:
+            q = q.filter(MillingBatch.shift_id == shift_id)
+        batches = q.all()
+
+        shift_names = {s.id: s.name for s in db.query(AttendanceShift).all()}
+        machine_groups: dict[int, dict] = {}
+        shift_groups: dict[Optional[int], dict] = {}
+        tot_in = Decimal("0.00")
+        tot_out = Decimal("0.00")
+        tot_head = Decimal("0.00")
+
+        def _init_group(gid, gname):
+            return {
+                "group_id": gid,
+                "group_name": gname,
+                "batches_count": 0,
+                "total_input_kg": Decimal("0.00"),
+                "total_output_kg": Decimal("0.00"),
+                "head_rice_kg": Decimal("0.00"),
+                "broken_rice_kg": Decimal("0.00"),
+                "husk_kg": Decimal("0.00"),
+                "bran_kg": Decimal("0.00"),
+                "dust_kg": Decimal("0.00"),
+            }
+
+        def _add_to_group(grp, b):
+            grp["batches_count"] += 1
+            grp["total_input_kg"] += b.input_paddy_kg
+            grp["total_output_kg"] += b.total_output_kg
+            for o in b.outputs:
+                if o.output_type == "HEAD_RICE":
+                    grp["head_rice_kg"] += o.quantity_kg
+                elif o.output_type == "BROKEN_RICE":
+                    grp["broken_rice_kg"] += o.quantity_kg
+                elif o.output_type == "HUSK":
+                    grp["husk_kg"] += o.quantity_kg
+                elif o.output_type == "BRAN":
+                    grp["bran_kg"] += o.quantity_kg
+                elif o.output_type == "DUST":
+                    grp["dust_kg"] += o.quantity_kg
+
+        for b in batches:
+            tot_in += b.input_paddy_kg
+            tot_out += b.total_output_kg
+            for o in b.outputs:
+                if o.output_type == "HEAD_RICE":
+                    tot_head += o.quantity_kg
+
+            if b.machine_id not in machine_groups:
+                mname = b.machine.name if b.machine else f"Machine #{b.machine_id}"
+                machine_groups[b.machine_id] = _init_group(b.machine_id, mname)
+            _add_to_group(machine_groups[b.machine_id], b)
+
+            sid = b.shift_id
+            if sid not in shift_groups:
+                sname = shift_names.get(sid, "Shift-Free") if sid else "Shift-Free"
+                shift_groups[sid] = _init_group(sid, sname)
+            _add_to_group(shift_groups[sid], b)
+
+        def _finalize(grps):
+            res = []
+            for g in grps.values():
+                rec = ((g["head_rice_kg"] / g["total_input_kg"]) * Decimal("100")).quantize(Decimal("0.01")) if g["total_input_kg"] > 0 else Decimal("0.00")
+                res.append(
+                    {
+                        "group_id": g["group_id"],
+                        "group_name": g["group_name"],
+                        "batches_count": g["batches_count"],
+                        "total_input_kg": g["total_input_kg"].quantize(Decimal("0.01")),
+                        "total_output_kg": g["total_output_kg"].quantize(Decimal("0.01")),
+                        "avg_head_rice_recovery_percent": rec,
+                        "head_rice_kg": g["head_rice_kg"].quantize(Decimal("0.01")),
+                        "broken_rice_kg": g["broken_rice_kg"].quantize(Decimal("0.01")),
+                        "husk_kg": g["husk_kg"].quantize(Decimal("0.01")),
+                        "bran_kg": g["bran_kg"].quantize(Decimal("0.01")),
+                        "dust_kg": g["dust_kg"].quantize(Decimal("0.01")),
+                    }
+                )
+            return res
+
+        overall_rec = ((tot_head / tot_in) * Decimal("100")).quantize(Decimal("0.01")) if tot_in > 0 else Decimal("0.00")
+        return {
+            "from_date": from_date,
+            "to_date": to_date,
+            "total_batches": len(batches),
+            "total_input_kg": tot_in.quantize(Decimal("0.01")),
+            "total_output_kg": tot_out.quantize(Decimal("0.01")),
+            "overall_head_rice_recovery_percent": overall_rec,
+            "by_machine": _finalize(machine_groups),
+            "by_shift": _finalize(shift_groups),
+        }
+
 
 milling_service = MillingService()

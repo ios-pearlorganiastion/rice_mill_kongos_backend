@@ -217,6 +217,7 @@ class QualityCheckSummaryOut(BaseModel):
 class GodownUnloadingCreate(BaseModel):
     high_let_bags: int = Field(ge=0, description="Number of High-Let bags")
     low_let_bags: int = Field(ge=0, description="Number of Low-Let bags")
+    godown_id: int | None = Field(default=None, description="Optional target Godown ID from /godown/godowns")
     godown_number: str = Field(default="Godown-1", max_length=100)
     supervisor_notes: str | None = None
 
@@ -230,6 +231,7 @@ class GodownUnloadingOut(BaseModel):
     high_let_bags: int
     low_let_bags: int
     total_bags: int
+    godown_id: int | None = None
     godown_number: str
     supervisor_name: str | None = None
     unloaded_at: datetime
@@ -322,8 +324,59 @@ class InvoiceOut(BaseModel):
     avg_moisture_percent: Decimal | None = None
     avg_ratio_percent: Decimal | None = None
     notes: str | None = None
+    purchase_bill_id: int | None = None
+    payment_status: str | None = None
+    paid_amount: Decimal | None = None
+    pending_amount: Decimal | None = None
     created_at: datetime
     audit_logs: list[InvoiceAuditLogOut] = []
+
+
+class VehicleCreate(BaseModel):
+    vehicle_number: str = Field(min_length=3, max_length=20)
+    vehicle_type: str = "Truck"
+    transporter_name: str | None = None
+    default_driver_name: str | None = None
+    default_driver_mobile: str | None = None
+    capacity_kg: Decimal | None = None
+
+
+class VehicleOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    vehicle_number: str
+    vehicle_type: str
+    transporter_name: str | None = None
+    default_driver_name: str | None = None
+    default_driver_mobile: str | None = None
+    capacity_kg: Decimal | None = None
+    is_active: bool
+
+
+class FarmerPurchaseEntryOut(BaseModel):
+    inward_id: int
+    gate_token: str
+    arrival_date_time: datetime
+    vehicle_number: str
+    procurement_channel: str
+    net_weight_kg: Decimal | None = None
+    rate_per_kg: Decimal | None = None
+    total_amount: Decimal = Decimal("0.00")
+    paid_amount: Decimal = Decimal("0.00")
+    pending_amount: Decimal = Decimal("0.00")
+    payment_status: str = "NOT_BILLED"
+
+
+class FarmerPurchaseHistoryOut(BaseModel):
+    party_id: int
+    farmer_name: str
+    phone: str | None = None
+    total_deliveries: int
+    total_paddy_kg: Decimal
+    total_billed_amount: Decimal
+    total_paid_amount: Decimal
+    total_pending_amount: Decimal
+    deliveries: list[FarmerPurchaseEntryOut] = []
 
 
 class InwardInvoicesOverviewOut(BaseModel):

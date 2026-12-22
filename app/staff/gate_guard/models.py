@@ -47,6 +47,9 @@ class GateInwardEntry(Base, AuditMixin):
     material_type_other: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
     # Source / Vendor Information
+    farmer_party_id: Mapped[int | None] = mapped_column(
+        ForeignKey("party_accounts.id", ondelete="SET NULL"), index=True, nullable=True
+    )
     source_type: Mapped[str] = mapped_column(String(50), default="Supplier", nullable=False)
     source_name: Mapped[str] = mapped_column(String(150), default="", nullable=False)
     source_location: Mapped[str] = mapped_column(String(255), default="", nullable=False)
@@ -80,4 +83,17 @@ class GateInwardEntry(Base, AuditMixin):
     cancelled_by_user: Mapped["User | None"] = relationship("User", foreign_keys=[cancelled_by])
     gate_verified_by_user: Mapped["User | None"] = relationship("User", foreign_keys=[gate_verified_by])
     mandi_updated_by_user: Mapped["User | None"] = relationship("User", foreign_keys=[mandi_updated_by])
+
+
+class Vehicle(Base, AuditMixin):
+    __tablename__ = "vehicles"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    vehicle_number: Mapped[str] = mapped_column(String(20), unique=True, index=True, nullable=False)
+    vehicle_type: Mapped[str] = mapped_column(String(50), default="Truck", nullable=False)
+    transporter_name: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    default_driver_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    default_driver_mobile: Mapped[str | None] = mapped_column(String(15), nullable=True)
+    capacity_kg: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 

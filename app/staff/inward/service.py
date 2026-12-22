@@ -510,10 +510,22 @@ class InwardWorkflowService:
         total_bags = data.high_let_bags + data.low_let_bags
         unloading = db.query(InwardGodownUnloading).filter(InwardGodownUnloading.inward_id == entry.id).first()
 
+        # Resolve godown_id if provided or matching godown code/name
+        resolved_godown_id = data.godown_id
+        if resolved_godown_id is None and data.godown_number:
+            from app.godown.models import Godown
+            g_match = db.query(Godown).filter(
+                (Godown.code.ilike(data.godown_number.strip())) | (Godown.name.ilike(data.godown_number.strip())),
+                Godown.is_deleted.is_(False),
+            ).first()
+            if g_match:
+                resolved_godown_id = g_match.id
+
         if unloading:
             unloading.high_let_bags = data.high_let_bags
             unloading.low_let_bags = data.low_let_bags
             unloading.total_bags = total_bags
+            unloading.godown_id = resolved_godown_id
             unloading.godown_number = data.godown_number
             unloading.supervisor_id = user_id
             unloading.supervisor_notes = data.supervisor_notes
@@ -523,6 +535,7 @@ class InwardWorkflowService:
                 high_let_bags=data.high_let_bags,
                 low_let_bags=data.low_let_bags,
                 total_bags=total_bags,
+                godown_id=resolved_godown_id,
                 godown_number=data.godown_number,
                 supervisor_id=user_id,
                 supervisor_notes=data.supervisor_notes,
@@ -665,8 +678,10 @@ class InwardWorkflowService:
         if net_weight < Decimal("0.00"):
             net_weight = Decimal("0.00")
 
-        # Rate
-        rate_per_kg = entry.unit_price if entry.unit_price and entry.unit_price > 0 else Decimal("22.00")
+        # Rate (no hardcoded fallback; Supervisor or Accounts sets rate_per_kg)
+        rate_per_kg = entry.unit_price if entry.unit_price and entry.unit_price > 0 else (
+            inv.rate_per_kg if inv.rate_per_kg and inv.rate_per_kg > 0 else None
+        )
 
         # Quality averages
         init_qc = next((c for c in checks if c.qc_stage == "INITIAL_QC"), None)
@@ -691,7 +706,7 @@ class InwardWorkflowService:
         else:
             inv.shortage_alert_level = "NONE"
 
-        total_payable = net_weight * rate_per_kg
+        total_payable = (net_weight * rate_per_kg).quantize(Decimal("0.01")) if rate_per_kg is not None else Decimal("0.00")
 
         inv.gross_weight_kg = gross_wt
         inv.tare_weight_kg = tare_wt
@@ -748,6 +763,9 @@ class InwardWorkflowService:
     # =========================================================================
 
     def _format_invoice_out(self, inv: InwardInvoice) -> InvoiceOut:
+        from sqlalchemy.orm import object_session
+        from app.accounts.models import PurchaseBill
+
         audit_logs = [
             InvoiceAuditLogOut(
                 id=a.id,
@@ -760,6 +778,27 @@ class InwardWorkflowService:
             )
             for a in inv.audit_logs
         ]
+        bill_id = None
+        pay_status = None
+        paid_amt = None
+        pend_amt = None
+        sess = object_session(inv)
+        if sess is not None and inv.invoice_type == "MATERIAL":
+            bill = (
+                sess.query(PurchaseBill)
+                .filter(
+                    PurchaseBill.inward_invoice_id == inv.id,
+                    PurchaseBill.status != "CANCELLED",
+                    PurchaseBill.is_deleted.is_(False),
+                )
+                .first()
+            )
+            if bill:
+                bill_id = bill.id
+                pay_status = bill.status
+                paid_amt = bill.paid_amount
+                pend_amt = (bill.total_amount - bill.paid_amount).quantize(Decimal("0.01"))
+
         return InvoiceOut(
             id=inv.id,
             invoice_number=inv.invoice_number,
@@ -788,6 +827,10 @@ class InwardWorkflowService:
             avg_moisture_percent=inv.avg_moisture_percent,
             avg_ratio_percent=inv.avg_ratio_percent,
             notes=inv.notes,
+            purchase_bill_id=bill_id,
+            payment_status=pay_status,
+            paid_amount=paid_amt,
+            pending_amount=pend_amt,
             created_at=inv.created_at,
             audit_logs=audit_logs,
         )
@@ -823,11 +866,18 @@ class InwardWorkflowService:
         return self._format_invoice_out(inv)
 
     def manual_override_invoice(
-        self, db: Session, invoice_id: int, data: InvoiceManualOverrideRequest, user_id: int
+        self,
+        db: Session,
+        invoice_id: int,
+        data: InvoiceManualOverrideRequest,
+        user_id: int,
+        user_role: str = "accounts",
     ) -> InwardInvoice:
         inv = db.query(InwardInvoice).filter(InwardInvoice.id == invoice_id).first()
         if not inv:
             raise LookupError(f"Invoice #{invoice_id} not found.")
+        if inv.status == "FINALIZED" and user_role not in ("accounts", "admin", "owner"):
+            raise ValueError("Invoice is already finalized; only Accounts, Admin, or Owner can modify it.")
 
         # Fields tracking
         fields_to_check = [
@@ -846,7 +896,6 @@ class InwardWorkflowService:
             if new_val is not None:
                 old_val = getattr(inv, field)
                 if old_val != new_val:
-                    # Log audit
                     log_entry = InwardInvoiceAuditLog(
                         invoice_id=inv.id,
                         modified_by_id=user_id,
@@ -859,9 +908,23 @@ class InwardWorkflowService:
                     setattr(inv, field, new_val)
                     changes_made = True
 
+        # Recalculate net_weight_kg if bata changed without explicit net_weight override
+        if inv.invoice_type == "MATERIAL":
+            if data.override_bata_kg is not None and data.override_net_weight_kg is None:
+                gross_wt = inv.gross_weight_kg or Decimal("0.00")
+                tare_wt = inv.tare_weight_kg or Decimal("0.00")
+                bata_wt = inv.bata_deduction_kg or Decimal("0.00")
+                inv.net_weight_kg = max(Decimal("0.00"), (gross_wt - tare_wt - bata_wt).quantize(Decimal("0.01")))
+                changes_made = True
+            if data.override_total_amount is None and (data.override_rate_per_kg is not None or data.override_net_weight_kg is not None or data.override_bata_kg is not None):
+                if inv.net_weight_kg is not None and inv.rate_per_kg is not None:
+                    calc_total = (inv.net_weight_kg * inv.rate_per_kg).quantize(Decimal("0.01"))
+                    inv.subtotal_amount = calc_total
+                    inv.total_amount = calc_total
+
         if changes_made:
             inv.is_overridden = True
-            inv.status = "OVERRIDDEN_BY_ACCOUNTS"
+            inv.status = "OVERRIDDEN_BY_SUPERVISOR" if user_role == "supervisor" else "OVERRIDDEN_BY_ACCOUNTS"
             inv.override_reason = data.adjustment_reason
             db.commit()
             db.refresh(inv)
@@ -869,16 +932,114 @@ class InwardWorkflowService:
         return inv
 
     def finalize_inward_settlement(self, db: Session, token: str, data: InwardFinalizeRequest, user_id: int) -> dict:
+        from app.accounts.models import PartyAccount, PurchaseBill
+        from app.accounts.service import accounts_finance_service
+
         entry = self.get_inward_entry(db, token)
         invoices = db.query(InwardInvoice).filter(InwardInvoice.inward_id == entry.id).all()
 
+        for inv in invoices:
+            if inv.invoice_type == "MATERIAL" and (inv.rate_per_kg is None or inv.rate_per_kg <= Decimal("0.00")):
+                raise ValueError("Rate per kg must be set by Supervisor or Accounts before finalizing settlement.")
+
         now = datetime.now(timezone.utc)
+        created_bills: list[dict] = []
+        created_lots: list[dict] = []
+
         for inv in invoices:
             inv.status = "FINALIZED"
             inv.finalized_by_id = user_id
             inv.finalized_at = now
             if data.approval_notes:
                 inv.notes = f"{inv.notes or ''}\n[Approved by user {user_id}]: {data.approval_notes}".strip()
+
+            # Auto-create Farmer PurchaseBill in Accounts for MATERIAL invoice (with duplicate guard)
+            if inv.invoice_type == "MATERIAL" and inv.total_amount > Decimal("0.00"):
+                existing_bill = (
+                    db.query(PurchaseBill)
+                    .filter(
+                        PurchaseBill.inward_invoice_id == inv.id,
+                        PurchaseBill.status != "CANCELLED",
+                        PurchaseBill.is_deleted.is_(False),
+                    )
+                    .first()
+                )
+                if not existing_bill:
+                    farmer_id = getattr(entry, "farmer_party_id", None)
+                    if not farmer_id:
+                        payee = (inv.payee_name or entry.source_name or "Walk-in Farmer").strip()
+                        party = (
+                            db.query(PartyAccount)
+                            .filter(
+                                PartyAccount.name.ilike(payee),
+                                PartyAccount.party_type == "FARMER",
+                                PartyAccount.is_deleted.is_(False),
+                            )
+                            .first()
+                        )
+                        if not party:
+                            party = PartyAccount(
+                                name=payee,
+                                party_type="FARMER",
+                                address=entry.source_location or None,
+                                created_by=user_id,
+                                updated_by=user_id,
+                            )
+                            db.add(party)
+                            db.flush()
+                        farmer_id = party.id
+                        entry.farmer_party_id = farmer_id
+
+                    bill = accounts_finance_service.create_purchase_bill(
+                        db,
+                        {
+                            "bill_date": now.date(),
+                            "bill_category": "FARMER",
+                            "party_id": farmer_id,
+                            "inward_invoice_id": inv.id,
+                            "notes": f"Auto-created from inward settlement {entry.gate_token}",
+                        },
+                        user_id,
+                    )
+                    created_bills.append({"bill_id": bill.id, "bill_number": bill.bill_number, "party_id": farmer_id})
+
+                # Auto-create PaddyLot in Godown if target godown exists and not yet stocked
+                from app.godown.models import Godown, PaddyLot
+                from app.godown.service import godown_service
+
+                existing_lot = (
+                    db.query(PaddyLot)
+                    .filter(PaddyLot.inward_invoice_id == inv.id, PaddyLot.is_deleted.is_(False))
+                    .first()
+                )
+                if not existing_lot and inv.net_weight_kg and inv.net_weight_kg > Decimal("0.00"):
+                    unloading = db.query(InwardGodownUnloading).filter(InwardGodownUnloading.inward_id == entry.id).first()
+                    target_godown_id = unloading.godown_id if unloading else None
+                    if not target_godown_id:
+                        g_fallback = (
+                            db.query(Godown)
+                            .filter(Godown.godown_type == "RAW_PADDY", Godown.is_deleted.is_(False))
+                            .order_by(Godown.id.asc())
+                            .first()
+                        )
+                        if g_fallback:
+                            target_godown_id = g_fallback.id
+                    if target_godown_id:
+                        lot = godown_service.create_paddy_lot(
+                            db,
+                            {
+                                "godown_id": target_godown_id,
+                                "inward_id": entry.id,
+                                "inward_invoice_id": inv.id,
+                                "variety": entry.material_type or "Paddy",
+                                "initial_bags": unloading.total_bags if unloading else 0,
+                                "received_date": now.date(),
+                                "notes": f"Auto-stocked from {entry.gate_token}",
+                            },
+                            user_id,
+                            commit=False,
+                        )
+                        created_lots.append({"lot_id": lot.id, "lot_number": lot.lot_number, "godown_id": lot.godown_id})
 
         entry.status = "INWARD_COMPLETED"
         db.commit()
@@ -889,6 +1050,106 @@ class InwardWorkflowService:
             "vehicle_number": entry.vehicle_number,
             "finalized_at": now.isoformat(),
             "invoices_finalized": len(invoices),
+            "purchase_bills_created": created_bills,
+            "paddy_lots_created": created_lots,
+        }
+
+    # =========================================================================
+    # 7. Vehicle Master & Farmer Purchase History
+    # =========================================================================
+
+    def create_vehicle(self, db: Session, data: dict, user_id: int):
+        from app.staff.gate_guard.models import Vehicle
+
+        vnum = data["vehicle_number"].strip().upper()
+        if db.query(Vehicle).filter(Vehicle.vehicle_number == vnum, Vehicle.is_deleted.is_(False)).first():
+            raise ValueError(f"Vehicle '{vnum}' already exists.")
+        v = Vehicle(
+            vehicle_number=vnum,
+            vehicle_type=data.get("vehicle_type", "Truck"),
+            transporter_name=data.get("transporter_name"),
+            default_driver_name=data.get("default_driver_name"),
+            default_driver_mobile=data.get("default_driver_mobile"),
+            capacity_kg=data.get("capacity_kg"),
+            created_by=user_id,
+            updated_by=user_id,
+        )
+        db.add(v)
+        db.commit()
+        db.refresh(v)
+        return v
+
+    def list_vehicles(self, db: Session, search: str | None = None):
+        from app.staff.gate_guard.models import Vehicle
+
+        q = db.query(Vehicle).filter(Vehicle.is_deleted.is_(False))
+        if search:
+            q = q.filter(Vehicle.vehicle_number.ilike(f"%{search.strip()}%"))
+        return q.order_by(Vehicle.vehicle_number.asc()).all()
+
+    def get_farmer_purchase_history(self, db: Session, party_id: int) -> dict:
+        from app.accounts.models import PartyAccount, PurchaseBill
+
+        party = db.query(PartyAccount).filter(PartyAccount.id == party_id, PartyAccount.is_deleted.is_(False)).first()
+        if not party:
+            raise LookupError("Farmer party not found.")
+
+        entries = (
+            db.query(GateInwardEntry)
+            .filter(GateInwardEntry.farmer_party_id == party_id, GateInwardEntry.is_deleted.is_(False))
+            .order_by(GateInwardEntry.arrival_date_time.desc())
+            .all()
+        )
+        total_kg = Decimal("0.00")
+        total_billed = Decimal("0.00")
+        total_paid = Decimal("0.00")
+        deliveries = []
+        for e in entries:
+            inv = (
+                db.query(InwardInvoice)
+                .filter(InwardInvoice.inward_id == e.id, InwardInvoice.invoice_type == "MATERIAL")
+                .first()
+            )
+            bill = None
+            if inv:
+                bill = (
+                    db.query(PurchaseBill)
+                    .filter(PurchaseBill.inward_invoice_id == inv.id, PurchaseBill.status != "CANCELLED", PurchaseBill.is_deleted.is_(False))
+                    .first()
+                )
+            net_kg = inv.net_weight_kg if inv and inv.net_weight_kg else Decimal("0.00")
+            amt = inv.total_amount if inv else Decimal("0.00")
+            paid = bill.paid_amount if bill else Decimal("0.00")
+            pend = (bill.total_amount - bill.paid_amount).quantize(Decimal("0.01")) if bill else amt
+            pstat = bill.status if bill else "NOT_BILLED"
+            total_kg += net_kg
+            total_billed += amt
+            total_paid += paid
+            deliveries.append(
+                {
+                    "inward_id": e.id,
+                    "gate_token": e.gate_token,
+                    "arrival_date_time": e.arrival_date_time,
+                    "vehicle_number": e.vehicle_number,
+                    "procurement_channel": e.procurement_channel,
+                    "net_weight_kg": inv.net_weight_kg if inv else None,
+                    "rate_per_kg": inv.rate_per_kg if inv else None,
+                    "total_amount": amt,
+                    "paid_amount": paid,
+                    "pending_amount": pend,
+                    "payment_status": pstat,
+                }
+            )
+        return {
+            "party_id": party.id,
+            "farmer_name": party.name,
+            "phone": party.phone,
+            "total_deliveries": len(deliveries),
+            "total_paddy_kg": total_kg.quantize(Decimal("0.01")),
+            "total_billed_amount": total_billed.quantize(Decimal("0.01")),
+            "total_paid_amount": total_paid.quantize(Decimal("0.01")),
+            "total_pending_amount": (total_billed - total_paid).quantize(Decimal("0.01")),
+            "deliveries": deliveries,
         }
 
     def list_all_invoices(

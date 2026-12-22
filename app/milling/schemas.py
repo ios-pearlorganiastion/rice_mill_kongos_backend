@@ -53,6 +53,7 @@ class MillingOutputOut(BaseModel):
     output_type: str
     grade: Optional[str] = None
     quantity_kg: Decimal
+    packed_kg: Decimal = Decimal("0.00")
     yield_percent: Decimal
     unit_price: Decimal
     disposition_status: str
@@ -93,3 +94,41 @@ class MillingBatchOut(BaseModel):
     inputs: list[MillingInputOut] = []
     manpower: list[MillingManpowerOut] = []
     outputs: list[MillingOutputOut] = []
+
+
+class MillingOutputStockItem(BaseModel):
+    output_id: int
+    batch_id: int
+    batch_number: str
+    batch_date: date
+    output_type: str
+    grade: Optional[str] = None
+    quantity_kg: Decimal
+    packed_kg: Decimal
+    available_kg: Decimal
+    disposition_status: str
+
+
+class MillingSummaryGroup(BaseModel):
+    group_id: Optional[int] = None
+    group_name: str
+    batches_count: int
+    total_input_kg: Decimal
+    total_output_kg: Decimal
+    avg_head_rice_recovery_percent: Decimal
+    head_rice_kg: Decimal
+    broken_rice_kg: Decimal
+    husk_kg: Decimal
+    bran_kg: Decimal
+    dust_kg: Decimal
+
+
+class MillingProductionSummaryOut(BaseModel):
+    from_date: Optional[date] = None
+    to_date: Optional[date] = None
+    total_batches: int
+    total_input_kg: Decimal
+    total_output_kg: Decimal
+    overall_head_rice_recovery_percent: Decimal
+    by_machine: list[MillingSummaryGroup] = []
+    by_shift: list[MillingSummaryGroup] = []

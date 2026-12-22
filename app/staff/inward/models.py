@@ -91,6 +91,7 @@ class InwardGodownUnloading(Base, AuditMixin):
     high_let_bags: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     low_let_bags: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     total_bags: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    godown_id: Mapped[int | None] = mapped_column(ForeignKey("godowns.id", ondelete="SET NULL"), index=True, nullable=True)
     godown_number: Mapped[str] = mapped_column(String(100), default="Godown-1", nullable=False)
     supervisor_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
     supervisor_notes: Mapped[str | None] = mapped_column(Text, nullable=True)

@@ -34,6 +34,7 @@ class PaddyLotCreate(BaseModel):
     variety: str = "Standard Paddy"
     moisture_percent: Optional[Decimal] = None
     initial_kg: Optional[Decimal] = None
+    initial_bags: int = Field(ge=0, default=0)
     received_date: Optional[date] = None
     notes: Optional[str] = None
 
@@ -51,6 +52,8 @@ class PaddyLotOut(BaseModel):
     moisture_percent: Optional[Decimal] = None
     initial_kg: Decimal
     available_kg: Decimal
+    initial_bags: int = 0
+    available_bags: int = 0
     received_date: date
     status: str
     notes: Optional[str] = None
@@ -60,6 +63,7 @@ class GodownTransferCreate(BaseModel):
     paddy_lot_id: int
     target_godown_id: int
     quantity_kg: Decimal = Field(gt=0)
+    bags_count: int = Field(ge=0, default=0)
     transfer_date: Optional[date] = None
     remarks: Optional[str] = None
 
@@ -67,6 +71,7 @@ class GodownTransferCreate(BaseModel):
 class StockAdjustmentCreate(BaseModel):
     paddy_lot_id: int
     adjustment_kg: Decimal  # positive adds stock, negative reduces stock
+    adjustment_bags: int = 0
     adjustment_date: Optional[date] = None
     remarks: str = Field(min_length=3, max_length=255)
 
@@ -100,6 +105,7 @@ class GodownMovementOut(BaseModel):
     godown_id: int
     paddy_lot_id: int
     quantity_kg: Decimal
+    bags_count: int = 0
     balance_after_kg: Decimal
     reference_type: Optional[str] = None
     reference_id: Optional[int] = None
@@ -113,4 +119,23 @@ class GodownStockSummaryRow(BaseModel):
     godown_type: str
     capacity_kg: Decimal
     available_kg: Decimal
+    available_bags: int = 0
     active_lots: int
+
+
+class GodownMachineIssueBreakdown(BaseModel):
+    machine_id: int
+    machine_name: str
+    issued_kg: Decimal
+    batches_count: int
+
+
+class GodownAnalyticsRow(BaseModel):
+    period_label: str
+    godown_id: int
+    godown_name: str
+    received_kg: Decimal
+    received_bags: int
+    issued_to_mill_kg: Decimal
+    issued_to_mill_bags: int
+    by_machine: list[GodownMachineIssueBreakdown] = []

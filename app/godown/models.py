@@ -2,7 +2,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import Boolean, Date, ForeignKey, Numeric, String, Text
+from sqlalchemy import Boolean, Date, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.base_model import AuditMixin
@@ -34,6 +34,8 @@ class PaddyLot(Base, AuditMixin):
     moisture_percent: Mapped[Optional[Decimal]] = mapped_column(Numeric(5, 2), nullable=True)
     initial_kg: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     available_kg: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    initial_bags: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    available_bags: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     received_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     status: Mapped[str] = mapped_column(String(20), default="AVAILABLE", nullable=False, index=True)  # AVAILABLE, PARTIAL, EXHAUSTED
     notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
@@ -52,6 +54,7 @@ class GodownStockMovement(Base, AuditMixin):
     godown_id: Mapped[int] = mapped_column(ForeignKey("godowns.id"), nullable=False, index=True)
     paddy_lot_id: Mapped[int] = mapped_column(ForeignKey("paddy_lots.id"), nullable=False, index=True)
     quantity_kg: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    bags_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     balance_after_kg: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     reference_type: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
     reference_id: Mapped[Optional[int]] = mapped_column(nullable=True)
