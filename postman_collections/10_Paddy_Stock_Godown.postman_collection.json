@@ -2,7 +2,7 @@
   "info": {
     "name": "Kongos CRM - 10. Paddy Stock & Godown",
     "_postman_id": "c0000000-0000-4000-8000-000000000010",
-    "description": "Module collection for 'Paddy Stock & Godown' (10 endpoints). Import 00_Kongos_CRM.postman_environment.json to share {access_token} across all collections.",
+    "description": "Module collection for 'Paddy Stock & Godown' (11 endpoints). Import 00_Kongos_CRM.postman_environment.json to share {access_token} across all collections.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -216,7 +216,7 @@
         "description": "[POST /godown/lots]",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"godown_id\": 1,\n  \"inward_id\": 1,\n  \"inward_invoice_id\": 1,\n  \"variety\": \"Standard Paddy\",\n  \"moisture_percent\": 1000.0,\n  \"initial_kg\": 500.0,\n  \"received_date\": \"2026-12-18\",\n  \"notes\": \"sample\"\n}",
+          "raw": "{\n  \"godown_id\": 1,\n  \"inward_id\": 1,\n  \"inward_invoice_id\": 1,\n  \"variety\": \"Standard Paddy\",\n  \"moisture_percent\": 1000.0,\n  \"initial_kg\": 500.0,\n  \"initial_bags\": 0,\n  \"received_date\": \"2026-12-18\",\n  \"notes\": \"sample\"\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -324,7 +324,7 @@
         "description": "[POST /godown/transfer]",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"paddy_lot_id\": 1,\n  \"target_godown_id\": 1,\n  \"quantity_kg\": 500.0,\n  \"transfer_date\": \"2026-12-18\",\n  \"remarks\": \"sample\"\n}",
+          "raw": "{\n  \"paddy_lot_id\": 1,\n  \"target_godown_id\": 1,\n  \"quantity_kg\": 500.0,\n  \"bags_count\": 0,\n  \"transfer_date\": \"2026-12-18\",\n  \"remarks\": \"sample\"\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -363,7 +363,7 @@
         "description": "[POST /godown/adjust]",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"paddy_lot_id\": 1,\n  \"adjustment_kg\": 500.0,\n  \"adjustment_date\": \"2026-12-18\",\n  \"remarks\": \"sample\"\n}",
+          "raw": "{\n  \"paddy_lot_id\": 1,\n  \"adjustment_kg\": 500.0,\n  \"adjustment_bags\": 0,\n  \"adjustment_date\": \"2026-12-18\",\n  \"remarks\": \"sample\"\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -471,6 +471,53 @@
           ]
         },
         "description": "[GET /godown/summary]"
+      },
+      "response": []
+    },
+    {
+      "name": "Godown To Machine Analytics",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/godown/analytics",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "godown",
+            "analytics"
+          ],
+          "query": [
+            {
+              "key": "period",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "godown_id",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "from_date",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "to_date",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /godown/analytics]\nDaily, weekly, and monthly tracking of paddy received per godown and issued to each machine."
       },
       "response": []
     }

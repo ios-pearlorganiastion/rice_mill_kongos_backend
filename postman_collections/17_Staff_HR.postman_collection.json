@@ -2,7 +2,7 @@
   "info": {
     "name": "Kongos CRM - 17. Staff - HR",
     "_postman_id": "c0000000-0000-4000-8000-000000000017",
-    "description": "Module collection for 'Staff - HR' (22 endpoints). Import 00_Kongos_CRM.postman_environment.json to share {access_token} across all collections.",
+    "description": "Module collection for 'Staff - HR' (26 endpoints). Import 00_Kongos_CRM.postman_environment.json to share {access_token} across all collections.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -604,6 +604,140 @@
           ]
         },
         "description": "[DELETE /staff/hr/designations/{desg_id}]"
+      },
+      "response": []
+    },
+    {
+      "name": "List Roles",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/hr/roles",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "hr",
+            "roles"
+          ]
+        },
+        "description": "[GET /staff/hr/roles]\nList all active roles (auto-ensures built-in system roles like supervisor exist)."
+      },
+      "response": []
+    },
+    {
+      "name": "Create Role",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/hr/roles",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "hr",
+            "roles"
+          ]
+        },
+        "description": "[POST /staff/hr/roles]\nAdd a new role (accessible to Admin, HR, and Owner) and make it applicable for hiring.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Sample Name\",\n  \"display_name\": \"Sample Name\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Update Role",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/hr/roles/{{role_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "hr",
+            "roles",
+            "{{role_id}}"
+          ]
+        },
+        "description": "[PATCH /staff/hr/roles/{role_id}]",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"display_name\": \"Sample Name\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Delete Role",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/staff/hr/roles/{{role_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "staff",
+            "hr",
+            "roles",
+            "{{role_id}}"
+          ]
+        },
+        "description": "[DELETE /staff/hr/roles/{role_id}]"
       },
       "response": []
     },

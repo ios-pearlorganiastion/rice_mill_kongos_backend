@@ -1,0 +1,821 @@
+{
+  "info": {
+    "name": "Kongos Rice Mill CRM - Dec 22 Updates (Farmer Rate/Payment, Godown Bags/Analytics, Milling Stock)",
+    "_postman_id": "e20261222-0000-4000-8000-000000000001",
+    "description": "Postman collection covering all backend changes implemented on Dec 22, 2026.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "login_email",
+      "value": "gaurav-saini@pearlorganisation.com"
+    },
+    {
+      "key": "login_password",
+      "value": "12345678"
+    },
+    {
+      "key": "email_otp",
+      "value": ""
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    },
+    {
+      "key": "token",
+      "value": "TOK-001"
+    },
+    {
+      "key": "invoice_id",
+      "value": "1"
+    },
+    {
+      "key": "party_id",
+      "value": "1"
+    },
+    {
+      "key": "purchase_bill_id",
+      "value": "1"
+    },
+    {
+      "key": "bank_account_id",
+      "value": "1"
+    },
+    {
+      "key": "godown_id",
+      "value": "1"
+    },
+    {
+      "key": "target_godown_id",
+      "value": "2"
+    },
+    {
+      "key": "paddy_lot_id",
+      "value": "1"
+    },
+    {
+      "key": "finished_goods_id",
+      "value": "1"
+    },
+    {
+      "key": "fin_godown_id",
+      "value": "2"
+    },
+    {
+      "key": "milling_batch_id",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Auth (Email + Password -> Verify OTP)",
+      "item": [
+        {
+          "name": "1. Login with Email & Password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.email) pm.collectionVariables.set('login_email', r.email);",
+                  "if (r.otp) pm.collectionVariables.set('email_otp', r.otp);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{login_email}}\",\n  \"password\": \"{{login_password}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "2. Verify Email OTP",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.access_token) pm.collectionVariables.set('access_token', r.access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{login_email}}\",\n  \"otp\": \"{{email_otp}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/verify-otp",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "verify-otp"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "1. Inward, Vehicles, Rate & Auto Farmer Settlement",
+      "item": [
+        {
+          "name": "Create Vehicle in Vehicle Master",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/inward/vehicles",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "inward",
+                "vehicles"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicle_number\": \"UP32AB9999\",\n  \"vehicle_type\": \"Truck\",\n  \"transporter_name\": \"Fast Freight\",\n  \"default_driver_name\": \"Mohan\",\n  \"default_driver_mobile\": \"9876543210\",\n  \"capacity_kg\": \"20000.00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "List Vehicles",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/inward/vehicles?search=",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "inward",
+                "vehicles"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": ""
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "Record Godown Unloading (with godown_id)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/inward/{{token}}/unloading",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "inward",
+                "{{token}}",
+                "unloading"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"high_let_bags\": 100,\n  \"low_let_bags\": 100,\n  \"godown_id\": \"{{godown_id}}\",\n  \"godown_number\": \"Godown-1\",\n  \"supervisor_notes\": \"200 bags unloaded\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Set/Override Rate per kg & Bata (Supervisor Draft or Accounts)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/inward/invoices/{{invoice_id}}/manual-override",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "inward",
+                "invoices",
+                "{{invoice_id}}",
+                "manual-override"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"override_rate_per_kg\": \"25.00\",\n  \"override_bata_kg\": \"200.00\",\n  \"adjustment_reason\": \"Agreed mandi rate after tare & QC\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Single Invoice (Includes Live Payment Status)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/inward/invoices/{{invoice_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "inward",
+                "invoices",
+                "{{invoice_id}}"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "Finalize Settlement (Auto-Creates PurchaseBill & PaddyLot)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/inward/{{token}}/finalize-settlement",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "inward",
+                "{{token}}",
+                "finalize-settlement"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"approval_notes\": \"Approved for farmer payment & godown stock\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Farmer Purchase History",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/inward/farmers/{{party_id}}/history",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "inward",
+                "farmers",
+                "{{party_id}}",
+                "history"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "Pay Farmer via RTGS / Cash",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/accounts/purchase/payments",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "accounts",
+                "purchase",
+                "payments"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"payment_category\": \"FARMER\",\n  \"party_id\": \"{{party_id}}\",\n  \"purchase_bill_id\": \"{{purchase_bill_id}}\",\n  \"payment_mode\": \"RTGS\",\n  \"bank_account_id\": \"{{bank_account_id}}\",\n  \"amount\": \"245000.00\",\n  \"utr_number\": \"SBINR202612220001\",\n  \"bank_status\": \"CLEARED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "2. Godown Bag Tracking, Capacity & Analytics",
+      "item": [
+        {
+          "name": "Create Paddy Lot (with initial_bags & capacity check)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/godown/lots",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "godown",
+                "lots"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"godown_id\": \"{{godown_id}}\",\n  \"variety\": \"Basmati 1121\",\n  \"initial_kg\": \"10000.00\",\n  \"initial_bags\": 200,\n  \"notes\": \"Manual lot entry\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Transfer Stock Between Godowns (Bags + Capacity Check)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/godown/transfer",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "godown",
+                "transfer"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paddy_lot_id\": \"{{paddy_lot_id}}\",\n  \"target_godown_id\": \"{{target_godown_id}}\",\n  \"quantity_kg\": \"2500.00\",\n  \"bags_count\": 50,\n  \"remarks\": \"Shift to Shed 2\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Godown Summary (Available Kg + Available Bags)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/godown/summary",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "godown",
+                "summary"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "Godown-to-Machine Analytics (Daily)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/godown/analytics?period=daily&godown_id=&from_date=&to_date=",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "godown",
+                "analytics"
+              ],
+              "query": [
+                {
+                  "key": "period",
+                  "value": "daily"
+                },
+                {
+                  "key": "godown_id",
+                  "value": ""
+                },
+                {
+                  "key": "from_date",
+                  "value": ""
+                },
+                {
+                  "key": "to_date",
+                  "value": ""
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "Godown-to-Machine Analytics (Weekly)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/godown/analytics?period=weekly",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "godown",
+                "analytics"
+              ],
+              "query": [
+                {
+                  "key": "period",
+                  "value": "weekly"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "Godown-to-Machine Analytics (Monthly)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/godown/analytics?period=monthly",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "godown",
+                "analytics"
+              ],
+              "query": [
+                {
+                  "key": "period",
+                  "value": "monthly"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "3. Milling Output Stock, Summary & Packaging Guard",
+      "item": [
+        {
+          "name": "Get Unpacked Milling Output Stock (All 5 Outputs)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/milling/output-stock?output_type=&available_only=true",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "milling",
+                "output-stock"
+              ],
+              "query": [
+                {
+                  "key": "output_type",
+                  "value": ""
+                },
+                {
+                  "key": "available_only",
+                  "value": "true"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "Get Milling Production Summary (JSON - By Machine & Shift)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/milling/reports/production-summary?format=json&from_date=&to_date=&machine_id=&shift_id=",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "milling",
+                "reports",
+                "production-summary"
+              ],
+              "query": [
+                {
+                  "key": "format",
+                  "value": "json"
+                },
+                {
+                  "key": "from_date",
+                  "value": ""
+                },
+                {
+                  "key": "to_date",
+                  "value": ""
+                },
+                {
+                  "key": "machine_id",
+                  "value": ""
+                },
+                {
+                  "key": "shift_id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "Download Milling Production Summary (CSV)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/milling/reports/production-summary?format=csv",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "milling",
+                "reports",
+                "production-summary"
+              ],
+              "query": [
+                {
+                  "key": "format",
+                  "value": "csv"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "Pack Finished Rice Batch (Enforces Milling Unpacked Limit)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/packaging/batches",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "packaging",
+                "batches"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"finished_goods_id\": \"{{finished_goods_id}}\",\n  \"godown_id\": \"{{fin_godown_id}}\",\n  \"milling_batch_id\": \"{{milling_batch_id}}\",\n  \"total_bags\": 6,\n  \"notes\": \"Packed 300kg Head Rice\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

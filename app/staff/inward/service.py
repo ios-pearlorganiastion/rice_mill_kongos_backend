@@ -783,7 +783,7 @@ class InwardWorkflowService:
         paid_amt = None
         pend_amt = None
         sess = object_session(inv)
-        if sess is not None and inv.invoice_type == "MATERIAL":
+        if sess is not None and inv.invoice_type in ("MATERIAL", "MATERIAL_COST", "VENDOR_PAYABLE"):
             bill = (
                 sess.query(PurchaseBill)
                 .filter(
@@ -909,7 +909,7 @@ class InwardWorkflowService:
                     changes_made = True
 
         # Recalculate net_weight_kg if bata changed without explicit net_weight override
-        if inv.invoice_type == "MATERIAL":
+        if inv.invoice_type in ("MATERIAL", "MATERIAL_COST", "VENDOR_PAYABLE"):
             if data.override_bata_kg is not None and data.override_net_weight_kg is None:
                 gross_wt = inv.gross_weight_kg or Decimal("0.00")
                 tare_wt = inv.tare_weight_kg or Decimal("0.00")
@@ -938,8 +938,11 @@ class InwardWorkflowService:
         entry = self.get_inward_entry(db, token)
         invoices = db.query(InwardInvoice).filter(InwardInvoice.inward_id == entry.id).all()
 
+        is_private = entry.procurement_channel != "Government Tender"
         for inv in invoices:
-            if inv.invoice_type == "MATERIAL" and (inv.rate_per_kg is None or inv.rate_per_kg <= Decimal("0.00")):
+            if is_private and inv.invoice_type in ("MATERIAL", "MATERIAL_COST", "VENDOR_PAYABLE") and (
+                inv.rate_per_kg is None or inv.rate_per_kg <= Decimal("0.00")
+            ):
                 raise ValueError("Rate per kg must be set by Supervisor or Accounts before finalizing settlement.")
 
         now = datetime.now(timezone.utc)
@@ -953,8 +956,8 @@ class InwardWorkflowService:
             if data.approval_notes:
                 inv.notes = f"{inv.notes or ''}\n[Approved by user {user_id}]: {data.approval_notes}".strip()
 
-            # Auto-create Farmer PurchaseBill in Accounts for MATERIAL invoice (with duplicate guard)
-            if inv.invoice_type == "MATERIAL" and inv.total_amount > Decimal("0.00"):
+            # Auto-create Farmer PurchaseBill ONLY for Private channel (not Government Tender)
+            if is_private and inv.invoice_type in ("MATERIAL", "MATERIAL_COST", "VENDOR_PAYABLE") and inv.total_amount > Decimal("0.00"):
                 existing_bill = (
                     db.query(PurchaseBill)
                     .filter(
@@ -1003,7 +1006,8 @@ class InwardWorkflowService:
                     )
                     created_bills.append({"bill_id": bill.id, "bill_number": bill.bill_number, "party_id": farmer_id})
 
-                # Auto-create PaddyLot in Godown if target godown exists and not yet stocked
+            # Auto-create PaddyLot in Godown for BOTH Private and Government Tender channels
+            if inv.invoice_type in ("MATERIAL", "MATERIAL_COST", "VENDOR_PAYABLE"):
                 from app.godown.models import Godown, PaddyLot
                 from app.godown.service import godown_service
 
@@ -1107,7 +1111,7 @@ class InwardWorkflowService:
         for e in entries:
             inv = (
                 db.query(InwardInvoice)
-                .filter(InwardInvoice.inward_id == e.id, InwardInvoice.invoice_type == "MATERIAL")
+                .filter(InwardInvoice.inward_id == e.id, InwardInvoice.invoice_type.in_(["MATERIAL", "MATERIAL_COST", "VENDOR_PAYABLE"]))
                 .first()
             )
             bill = None
@@ -1385,6 +1389,7 @@ class InwardWorkflowService:
         query = db.query(GateInwardEntry).filter(
             GateInwardEntry.is_deleted.is_(False),
             GateInwardEntry.status != "CANCELLED",
+            GateInwardEntry.procurement_channel != "Government Tender",
         )
         if search and search.strip():
             term = f"%{search.strip()}%"

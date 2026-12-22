@@ -2,7 +2,7 @@
   "info": {
     "name": "Kongos CRM - 09. Milling Production",
     "_postman_id": "c0000000-0000-4000-8000-000000000009",
-    "description": "Module collection for 'Milling Production' (5 endpoints). Import 00_Kongos_CRM.postman_environment.json to share {access_token} across all collections.",
+    "description": "Module collection for 'Milling Production' (7 endpoints). Import 00_Kongos_CRM.postman_environment.json to share {access_token} across all collections.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -299,6 +299,96 @@
             }
           }
         }
+      },
+      "response": []
+    },
+    {
+      "name": "Get Milling Output Stock",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/milling/output-stock",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "milling",
+            "output-stock"
+          ],
+          "query": [
+            {
+              "key": "output_type",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "available_only",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /milling/output-stock]\nLive unpacked/available stock across Head Rice, Broken Rice, Husk, Bran, and Dust."
+      },
+      "response": []
+    },
+    {
+      "name": "Get Production Summary",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/milling/reports/production-summary",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "milling",
+            "reports",
+            "production-summary"
+          ],
+          "query": [
+            {
+              "key": "from_date",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "to_date",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "machine_id",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "shift_id",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "format",
+              "value": "",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "[GET /milling/reports/production-summary]\nShift-wise and Machine-wise milling production & recovery summary (JSON or CSV)."
       },
       "response": []
     }
