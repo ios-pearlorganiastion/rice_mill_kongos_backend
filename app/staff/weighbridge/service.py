@@ -5,9 +5,11 @@ from sqlalchemy.orm import Session
 
 from app.auth.models import User
 from app.core.barcode import generate_barcode_base64
+from app.godown.service import godown_service
 from app.staff.base_service import StaffService
 from app.staff.gate_guard.models import GateInwardEntry
 from app.staff.gate_guard.service import GateInwardService
+from app.staff.inward.models import InwardGodownUnloading
 from app.staff.weighbridge.models import WeighbridgeProfile, WeighmentRecord
 from app.staff.weighbridge.schemas import (
     GrossWeighmentCreate,
@@ -16,6 +18,7 @@ from app.staff.weighbridge.schemas import (
     SupervisorMandiUpdateOut,
     TareWeighmentCreate,
     WeighbridgeDashboardOut,
+    WeighbridgeGodownStockItem,
     WeighbridgeInwardRegisterCreate,
     WeighbridgeInwardRegisterOut,
     WeighbridgeInwardUpdate,
@@ -1163,6 +1166,23 @@ class WeighmentService:
         total_net_kg = round(Decimal(total_net_kg_raw or 0), 2)
         today_net_kg = round(Decimal(today_net_kg_raw or 0), 2)
 
+        godown_snap = godown_service.operational_snapshot(db, day_start, day_end)
+        ready_for_tare_after_unloading = (
+            db.query(func.count(WeighmentRecord.id))
+            .join(GateInwardEntry, WeighmentRecord.inward_id == GateInwardEntry.id)
+            .join(InwardGodownUnloading, InwardGodownUnloading.inward_id == GateInwardEntry.id)
+            .filter(
+                WeighmentRecord.tare_weight.is_(None),
+                WeighmentRecord.is_deleted.is_(False),
+                WeighmentRecord.status != "CANCELLED",
+                GateInwardEntry.is_deleted.is_(False),
+                GateInwardEntry.status.notin_(["CANCELLED", "COMPLETED"]),
+                InwardGodownUnloading.is_deleted.is_(False),
+            )
+            .scalar()
+            or 0
+        )
+
         return WeighbridgeDashboardOut(
             target_date=resolved_date,
             operator_id=current_user.id,
@@ -1188,6 +1208,18 @@ class WeighmentService:
             today_net_weight_kg=today_net_kg,
             today_net_weight_quintals=round(today_net_kg / Decimal("100"), 2),
             today_net_weight_mt=round(today_net_kg / Decimal("1000"), 3),
+            pending_godown_unloading_count=godown_snap["pending_godown_unloading_count"],
+            godown_unloaded_today_count=godown_snap["godown_unloaded_today_count"],
+            ready_for_tare_after_unloading_count=int(ready_for_tare_after_unloading),
+            godown_stock_summary=[
+                WeighbridgeGodownStockItem(
+                    godown_id=g["godown_id"],
+                    godown_name=g["godown_name"],
+                    available_kg=g["available_kg"],
+                    available_bags=g["available_bags"],
+                )
+                for g in godown_snap["godowns"]
+            ],
         )
 
 

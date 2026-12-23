@@ -529,3 +529,28 @@ class ProfitAndLossOut(BaseModel):
     income_breakdown: list[ProfitAndLossLine]
     direct_cost_breakdown: list[ProfitAndLossLine]
     operating_expense_breakdown: list[ProfitAndLossLine]
+
+
+class AccountsBankQuickItem(BaseModel):
+    id: int
+    account_name: str
+    bank_name: str
+    current_balance: Decimal
+
+
+class AccountsDashboardOut(BaseModel):
+    target_date: date
+    total_pending_payables_amount: Decimal
+    pending_payables_bills_count: int
+    today_payouts_amount: Decimal
+    total_receivables_amount: Decimal
+    overdue_receivables_amount: Decimal
+    overdue_invoices_count: int
+    today_receipts_amount: Decimal
+    total_bank_balance: Decimal
+    petty_cash_balance: Decimal
+    unreconciled_transactions_count: int
+    today_expenses_amount: Decimal
+    today_counter_sales_amount: Decimal
+    pending_rate_entry_inward_count: int
+    bank_accounts: list[AccountsBankQuickItem] = []

@@ -454,6 +454,13 @@ class GateGuardEntryUpdate(BaseModel):
     remarks: str | None = Field(default=None, max_length=500)
 
 
+class GateGuardGodownStockItem(BaseModel):
+    godown_id: int
+    godown_name: str
+    available_kg: Decimal = Decimal("0.00")
+    available_bags: int = 0
+
+
 class GateGuardRecentEntryItem(BaseModel):
     inward_id: int
     gate_token: str
@@ -462,6 +469,7 @@ class GateGuardRecentEntryItem(BaseModel):
     material_type: str
     procurement_channel: str
     gross_weight_kg: Decimal | None = None
+    godown_number: str | None = None
     gate_entry_date_time: datetime | None = None
     status: str
     verified_by_name: str | None = None
@@ -491,6 +499,11 @@ class GateGuardDashboardOut(BaseModel):
     private_channel_entries_count: int = 0
     today_total_gross_weight_kg: Decimal = Decimal("0.00")
     today_total_gross_weight_mt: Decimal = Decimal("0.000")
+
+    # Godown Unloading & Stock Summary
+    pending_godown_unloading_count: int = 0
+    godown_unloaded_today_count: int = 0
+    godown_stock_summary: list[GateGuardGodownStockItem] = []
 
     # Recent Verified Gate Entries Activity Feed
     recent_gate_entries: list[GateGuardRecentEntryItem] = []

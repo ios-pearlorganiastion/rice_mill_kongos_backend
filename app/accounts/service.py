@@ -1161,5 +1161,126 @@ class AccountsFinanceService:
             "operating_expense_breakdown": opex_items,
         }
 
+    def get_dashboard_summary(self, db: Session, target_date: date) -> dict:
+        """Aggregated Accounts & Finance dashboard across payables, receivables, cash/bank, and expenses."""
+        from app.staff.gate_guard.models import GateInwardEntry
+        from app.staff.inward.models import InwardInvoice
+
+        pending_bills = (
+            db.query(PurchaseBill)
+            .filter(PurchaseBill.is_deleted.is_(False), PurchaseBill.status.in_(["UNPAID", "PARTIAL"]))
+            .all()
+        )
+        total_payables = sum(((b.total_amount - b.paid_amount) for b in pending_bills), Decimal("0.00"))
+        today_payouts = (
+            db.query(func.coalesce(func.sum(PaymentVoucher.amount), 0))
+            .filter(
+                PaymentVoucher.is_deleted.is_(False),
+                PaymentVoucher.status == "POSTED",
+                PaymentVoucher.payment_date == target_date,
+            )
+            .scalar()
+            or 0
+        )
+
+        open_sales = (
+            db.query(SalesInvoice)
+            .filter(SalesInvoice.is_deleted.is_(False), SalesInvoice.status.in_(["UNPAID", "PARTIAL"]))
+            .all()
+        )
+        total_receivables = sum(((s.total_amount - s.paid_amount) for s in open_sales), Decimal("0.00"))
+        overdue_sales = [s for s in open_sales if s.due_date and s.due_date < target_date]
+        overdue_amt = sum(((s.total_amount - s.paid_amount) for s in overdue_sales), Decimal("0.00"))
+
+        today_receipts = (
+            db.query(func.coalesce(func.sum(ReceiptVoucher.amount), 0))
+            .filter(
+                ReceiptVoucher.is_deleted.is_(False),
+                ReceiptVoucher.status == "POSTED",
+                ReceiptVoucher.receipt_date == target_date,
+            )
+            .scalar()
+            or 0
+        )
+
+        banks = (
+            db.query(BankAccount)
+            .filter(BankAccount.is_deleted.is_(False), BankAccount.is_active.is_(True))
+            .order_by(BankAccount.id.asc())
+            .all()
+        )
+        total_bank_bal = sum((b.current_balance for b in banks), Decimal("0.00"))
+        petty_bal = self.list_petty_cash(db)["current_balance"]
+
+        unreconciled_pay = db.query(func.count(PaymentVoucher.id)).filter(
+            PaymentVoucher.is_deleted.is_(False), PaymentVoucher.payment_mode != "CASH", PaymentVoucher.is_reconciled.is_(False)
+        ).scalar() or 0
+        unreconciled_rec = db.query(func.count(ReceiptVoucher.id)).filter(
+            ReceiptVoucher.is_deleted.is_(False), ReceiptVoucher.payment_mode != "CASH", ReceiptVoucher.is_reconciled.is_(False)
+        ).scalar() or 0
+        unreconciled_bank = db.query(func.count(BankTransaction.id)).filter(
+            BankTransaction.is_deleted.is_(False), BankTransaction.is_reconciled.is_(False)
+        ).scalar() or 0
+
+        today_expenses = (
+            db.query(func.coalesce(func.sum(ExpenseVoucher.amount), 0))
+            .filter(
+                ExpenseVoucher.is_deleted.is_(False),
+                ExpenseVoucher.status == "POSTED",
+                ExpenseVoucher.expense_date == target_date,
+            )
+            .scalar()
+            or 0
+        )
+        today_counter_sales = (
+            db.query(func.coalesce(func.sum(CounterSale.total_amount), 0))
+            .filter(
+                CounterSale.is_deleted.is_(False),
+                CounterSale.status == "POSTED",
+                CounterSale.sale_date == target_date,
+            )
+            .scalar()
+            or 0
+        )
+        pending_rate_inward = (
+            db.query(func.count(InwardInvoice.id))
+            .join(GateInwardEntry, InwardInvoice.inward_id == GateInwardEntry.id)
+            .filter(
+                GateInwardEntry.is_deleted.is_(False),
+                GateInwardEntry.procurement_channel != "Government Tender",
+                InwardInvoice.invoice_type.in_(["MATERIAL", "MATERIAL_COST", "VENDOR_PAYABLE"]),
+                InwardInvoice.status != "FINALIZED",
+                func.coalesce(InwardInvoice.rate_per_kg, 0) <= Decimal("0.00"),
+            )
+            .scalar()
+            or 0
+        )
+
+        return {
+            "target_date": target_date,
+            "total_pending_payables_amount": total_payables.quantize(Decimal("0.01")),
+            "pending_payables_bills_count": len(pending_bills),
+            "today_payouts_amount": Decimal(str(today_payouts)).quantize(Decimal("0.01")),
+            "total_receivables_amount": total_receivables.quantize(Decimal("0.01")),
+            "overdue_receivables_amount": overdue_amt.quantize(Decimal("0.01")),
+            "overdue_invoices_count": len(overdue_sales),
+            "today_receipts_amount": Decimal(str(today_receipts)).quantize(Decimal("0.01")),
+            "total_bank_balance": total_bank_bal.quantize(Decimal("0.01")),
+            "petty_cash_balance": petty_bal,
+            "unreconciled_transactions_count": int(unreconciled_pay + unreconciled_rec + unreconciled_bank),
+            "today_expenses_amount": Decimal(str(today_expenses)).quantize(Decimal("0.01")),
+            "today_counter_sales_amount": Decimal(str(today_counter_sales)).quantize(Decimal("0.01")),
+            "pending_rate_entry_inward_count": int(pending_rate_inward),
+            "bank_accounts": [
+                {
+                    "id": b.id,
+                    "account_name": b.account_name,
+                    "bank_name": b.bank_name,
+                    "current_balance": b.current_balance,
+                }
+                for b in banks
+            ],
+        }
+
 
 accounts_finance_service = AccountsFinanceService()

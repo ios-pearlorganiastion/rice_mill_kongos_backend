@@ -5,11 +5,13 @@ from sqlalchemy.orm import Session
 
 from app.auth.models import User
 from app.core.barcode import generate_barcode_base64, generate_barcode_svg_bytes
+from app.godown.service import godown_service
 from app.staff.base_service import StaffService
 from app.staff.gate_guard.models import GateGuardProfile, GateInwardEntry
 from app.staff.gate_guard.schemas import (
     GateGuardDashboardOut,
     GateGuardEntryUpdate,
+    GateGuardGodownStockItem,
     GateGuardRecentEntryItem,
     GateGuardVehicleEntryCreate,
     GateGuardVehicleVerifyOut,
@@ -17,6 +19,7 @@ from app.staff.gate_guard.schemas import (
     GateInwardUpdate,
     GatePassOut,
 )
+from app.staff.inward.models import InwardGodownUnloading
 from app.staff.weighbridge.models import WeighmentRecord
 
 gate_guard_service = StaffService(
@@ -759,6 +762,14 @@ class GateInwardService:
                 if entry.gate_verified_by_user
                 else None
             )
+            unloading_rec = (
+                db.query(InwardGodownUnloading)
+                .filter(
+                    InwardGodownUnloading.inward_id == entry.id,
+                    InwardGodownUnloading.is_deleted.is_(False),
+                )
+                .first()
+            )
             recent_items.append(
                 GateGuardRecentEntryItem(
                     inward_id=entry.id,
@@ -768,11 +779,14 @@ class GateInwardService:
                     material_type=entry.material_type,
                     procurement_channel=entry.procurement_channel,
                     gross_weight_kg=weigh_rec.gross_weight if weigh_rec else None,
+                    godown_number=unloading_rec.godown_number if unloading_rec else None,
                     gate_entry_date_time=entry.gate_entry_date_time,
                     status=entry.status,
                     verified_by_name=guard_name,
                 )
             )
+
+        godown_snap = godown_service.operational_snapshot(db, day_start, day_end)
 
         return GateGuardDashboardOut(
             target_date=resolved_date,
@@ -792,6 +806,17 @@ class GateInwardService:
             private_channel_entries_count=private_count,
             today_total_gross_weight_kg=today_gross_kg,
             today_total_gross_weight_mt=today_gross_mt,
+            pending_godown_unloading_count=godown_snap["pending_godown_unloading_count"],
+            godown_unloaded_today_count=godown_snap["godown_unloaded_today_count"],
+            godown_stock_summary=[
+                GateGuardGodownStockItem(
+                    godown_id=g["godown_id"],
+                    godown_name=g["godown_name"],
+                    available_kg=g["available_kg"],
+                    available_bags=g["available_bags"],
+                )
+                for g in godown_snap["godowns"]
+            ],
             recent_gate_entries=recent_items,
         )
 

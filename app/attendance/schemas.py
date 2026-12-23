@@ -132,6 +132,13 @@ class HRAttendanceCorrectionRequest(BaseModel):
     reason: str = Field(min_length=3, description="Mandatory audit reason for correction")
 
 
+class HRShiftHeadcountItem(BaseModel):
+    shift_id: Optional[int] = None
+    shift_name: str
+    present_count: int = 0
+    on_duty_count: int = 0
+
+
 class HRLiveDashboardSummaryOut(BaseModel):
     date: date
     total_active_staff: int
@@ -142,6 +149,10 @@ class HRLiveDashboardSummaryOut(BaseModel):
     qr_scan_punches_count: int
     self_button_punches_count: int
     hr_manual_punches_count: int
+    pending_kyc_count: int = 0
+    monthly_statements_draft_count: int = 0
+    monthly_statements_submitted_count: int = 0
+    shift_wise_headcount: list[HRShiftHeadcountItem] = []
 
 
 # ---------------- Shifts & Locations Schemas ---------------- #

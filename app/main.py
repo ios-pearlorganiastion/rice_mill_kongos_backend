@@ -28,6 +28,7 @@ from app.godown.router import router as godown_router
 from app.milling.router import router as milling_router
 from app.packaging.router import router as packaging_domain_router
 from app.dispatch.router import router as dispatch_router
+from app.dashboard.router import router as management_dashboard_router
 
 app = FastAPI(title="Kognos Rice Mill API")
 
@@ -69,6 +70,7 @@ app.include_router(godown_router)
 app.include_router(milling_router)
 app.include_router(packaging_domain_router)
 app.include_router(dispatch_router)
+app.include_router(management_dashboard_router)
 app.mount("/media", StaticFiles(directory=UPLOAD_ROOT), name="media")
 
 

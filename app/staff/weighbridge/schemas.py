@@ -277,6 +277,13 @@ class SupervisorMandiUpdateOut(BaseModel):
 # Weighbridge Operator Dashboard Schema
 # ========================================================
 
+class WeighbridgeGodownStockItem(BaseModel):
+    godown_id: int
+    godown_name: str
+    available_kg: Decimal = Decimal("0.00")
+    available_bags: int = 0
+
+
 class WeighbridgeDashboardOut(BaseModel):
     target_date: date
     operator_id: int
@@ -312,5 +319,11 @@ class WeighbridgeDashboardOut(BaseModel):
     today_net_weight_kg: Decimal = Decimal("0.00")
     today_net_weight_quintals: Decimal = Decimal("0.00")
     today_net_weight_mt: Decimal = Decimal("0.000")
+
+    # Godown Unloading & Stock Summary
+    pending_godown_unloading_count: int = 0
+    godown_unloaded_today_count: int = 0
+    ready_for_tare_after_unloading_count: int = 0
+    godown_stock_summary: list[WeighbridgeGodownStockItem] = []
 
 

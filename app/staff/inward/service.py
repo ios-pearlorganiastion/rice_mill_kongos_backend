@@ -938,7 +938,7 @@ class InwardWorkflowService:
         entry = self.get_inward_entry(db, token)
         invoices = db.query(InwardInvoice).filter(InwardInvoice.inward_id == entry.id).all()
 
-        is_private = entry.procurement_channel != "Government Tender"
+        is_Date = entry.procurement_channel != "Government Tender"
         for inv in invoices:
             if is_private and inv.invoice_type in ("MATERIAL", "MATERIAL_COST", "VENDOR_PAYABLE") and (
                 inv.rate_per_kg is None or inv.rate_per_kg <= Decimal("0.00")
@@ -1024,7 +1024,7 @@ class InwardWorkflowService:
                             db.query(Godown)
                             .filter(Godown.godown_type == "RAW_PADDY", Godown.is_deleted.is_(False))
                             .order_by(Godown.id.asc())
-                            .first()
+                            .first()   
                         )
                         if g_fallback:
                             target_godown_id = g_fallback.id

@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Optional
 
@@ -517,6 +517,78 @@ class GodownService:
                 }
             )
         return result
+
+    def operational_snapshot(self, db: Session, day_start: datetime, day_end: datetime) -> dict:
+        """Shared raw-paddy godown stock and unloading snapshot for operational dashboards."""
+        from app.staff.gate_guard.models import GateInwardEntry
+
+        godowns = (
+            db.query(Godown)
+            .filter(Godown.is_deleted.is_(False), Godown.is_active.is_(True), Godown.godown_type == "RAW_PADDY")
+            .order_by(Godown.id.asc())
+            .all()
+        )
+        stock_rows = []
+        total_kg = Decimal("0.00")
+        total_bags = 0
+        for g in godowns:
+            agg = (
+                db.query(
+                    func.coalesce(func.sum(PaddyLot.available_kg), 0),
+                    func.coalesce(func.sum(PaddyLot.available_bags), 0),
+                )
+                .filter(
+                    PaddyLot.godown_id == g.id,
+                    PaddyLot.is_deleted.is_(False),
+                    PaddyLot.available_kg > Decimal("0.00"),
+                )
+                .first()
+            )
+            g_kg = Decimal(str(agg[0] or 0)).quantize(Decimal("0.01"))
+            g_bags = int(agg[1] or 0)
+            total_kg += g_kg
+            total_bags += g_bags
+            stock_rows.append(
+                {
+                    "godown_id": g.id,
+                    "godown_name": g.name,
+                    "capacity_kg": Decimal(str(g.capacity_kg or 0)).quantize(Decimal("0.01")),
+                    "available_kg": g_kg,
+                    "available_bags": g_bags,
+                }
+            )
+
+        unloaded_ids = [
+            r[0]
+            for r in db.query(InwardGodownUnloading.inward_id)
+            .filter(InwardGodownUnloading.is_deleted.is_(False))
+            .all()
+        ]
+        pending_q = db.query(func.count(GateInwardEntry.id)).filter(
+            GateInwardEntry.is_deleted.is_(False),
+            GateInwardEntry.status.notin_(["CANCELLED", "COMPLETED"]),
+        )
+        if unloaded_ids:
+            pending_q = pending_q.filter(GateInwardEntry.id.notin_(unloaded_ids))
+        pending_unloading = pending_q.scalar() or 0
+
+        unloaded_today = (
+            db.query(func.count(InwardGodownUnloading.id))
+            .filter(
+                InwardGodownUnloading.is_deleted.is_(False),
+                InwardGodownUnloading.unloaded_at >= day_start,
+                InwardGodownUnloading.unloaded_at < day_end,
+            )
+            .scalar()
+            or 0
+        )
+        return {
+            "pending_godown_unloading_count": int(pending_unloading),
+            "godown_unloaded_today_count": int(unloaded_today),
+            "total_raw_paddy_available_kg": total_kg.quantize(Decimal("0.01")),
+            "total_raw_paddy_available_bags": total_bags,
+            "godowns": stock_rows,
+        }
 
 
 godown_service = GodownService()

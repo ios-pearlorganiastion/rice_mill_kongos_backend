@@ -974,6 +974,41 @@ def hr_get_live_dashboard(db: Session, target_date: date) -> dict:
     self_buttons = sum(1 for r in records_today if r.punch_in_method == "SELF_BUTTON")
     hr_manuals = sum(1 for r in records_today if r.punch_in_method == "HR_MANUAL")
 
+    shift_names = {s.id: s.name for s in db.query(AttendanceShift).all()}
+    shift_buckets: dict[Optional[int], dict] = {}
+    for r in records_today:
+        sid = r.shift_id
+        if sid not in shift_buckets:
+            shift_buckets[sid] = {
+                "shift_id": sid,
+                "shift_name": shift_names.get(sid, "Unassigned") if sid else "Unassigned",
+                "present_count": 0,
+                "on_duty_count": 0,
+            }
+        shift_buckets[sid]["present_count"] += 1
+        if r.status == "ON_DUTY":
+            shift_buckets[sid]["on_duty_count"] += 1
+
+    pending_kyc = (
+        db.query(User)
+        .filter(
+            User.is_deleted.is_(False),
+            User.is_active.is_(True),
+            or_(User.aadhar_card.is_(None), User.pan_card.is_(None)),
+        )
+        .count()
+    )
+    draft_stmts = (
+        db.query(MonthlyAttendanceStatement)
+        .filter(MonthlyAttendanceStatement.status == "DRAFT")
+        .count()
+    )
+    submitted_stmts = (
+        db.query(MonthlyAttendanceStatement)
+        .filter(MonthlyAttendanceStatement.status.in_(["SUBMITTED_TO_ACCOUNTS", "LOCKED"]))
+        .count()
+    )
+
     return {
         "date": target_date,
         "total_active_staff": total_active_staff,
@@ -984,6 +1019,10 @@ def hr_get_live_dashboard(db: Session, target_date: date) -> dict:
         "qr_scan_punches_count": qr_scans,
         "self_button_punches_count": self_buttons,
         "hr_manual_punches_count": hr_manuals,
+        "pending_kyc_count": pending_kyc,
+        "monthly_statements_draft_count": draft_stmts,
+        "monthly_statements_submitted_count": submitted_stmts,
+        "shift_wise_headcount": list(shift_buckets.values()),
     }
 
 

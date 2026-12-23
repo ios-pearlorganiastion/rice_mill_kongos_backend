@@ -12,6 +12,7 @@ from app.accounts.models import (
     ReceiptVoucher,
 )
 from app.accounts.schemas import (
+    AccountsDashboardOut,
     BankAccountCreate,
     BankAccountOut,
     BankTransactionCreate,
@@ -507,6 +508,15 @@ def list_expenses(
     if category:
         q = q.filter(ExpenseVoucher.category == category.upper())
     return q.order_by(ExpenseVoucher.expense_date.desc(), ExpenseVoucher.id.desc()).all()
+
+
+@router.get("/dashboard", response_model=AccountsDashboardOut)
+def get_accounts_dashboard(
+    target_date: Optional[date] = Query(default=None),
+    db: Session = Depends(get_db),
+    _: User = Depends(require_roles("accounts", "admin", "owner")),
+):
+    return accounts_finance_service.get_dashboard_summary(db, target_date or date.today())
 
 
 # ---------- Financial Reports ----------

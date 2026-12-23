@@ -2,11 +2,15 @@ from datetime import date, datetime, timedelta, timezone
 from sqlalchemy import and_, func
 from sqlalchemy.orm import Session
 
+from decimal import Decimal
 from app.auth.models import User
+from app.godown.service import godown_service
+from app.milling.models import MillingBatch, MillingOutput
 from app.staff.base_service import StaffService
 from app.staff.gate_guard.models import GateInwardEntry
+from app.staff.inward.models import InwardInvoice
 from app.staff.supervisor.models import SupervisorProfile
-from app.staff.supervisor.schemas import SupervisorDashboardOut
+from app.staff.supervisor.schemas import SupervisorDashboardOut, SupervisorGodownStockItem
 from app.staff.weighbridge.models import WeighmentRecord
 
 supervisor_service = StaffService(
@@ -145,6 +149,50 @@ def get_supervisor_dashboard_summary(
         or 0
     )
 
+    godown_snap = godown_service.operational_snapshot(db, day_start, day_end)
+
+    running_milling = (
+        db.query(func.count(MillingBatch.id))
+        .filter(MillingBatch.is_deleted.is_(False), MillingBatch.status == "RUNNING")
+        .scalar()
+        or 0
+    )
+    today_completed_milling = (
+        db.query(func.count(MillingBatch.id))
+        .filter(
+            MillingBatch.is_deleted.is_(False),
+            MillingBatch.status == "COMPLETED",
+            MillingBatch.batch_date == resolved_date,
+        )
+        .scalar()
+        or 0
+    )
+    unpacked_head = (
+        db.query(func.coalesce(func.sum(MillingOutput.quantity_kg - MillingOutput.packed_kg), 0))
+        .filter(MillingOutput.output_type == "HEAD_RICE")
+        .scalar()
+        or 0
+    )
+    unpacked_broken = (
+        db.query(func.coalesce(func.sum(MillingOutput.quantity_kg - MillingOutput.packed_kg), 0))
+        .filter(MillingOutput.output_type == "BROKEN_RICE")
+        .scalar()
+        or 0
+    )
+    pending_rate_entry = (
+        db.query(func.count(InwardInvoice.id))
+        .join(GateInwardEntry, InwardInvoice.inward_id == GateInwardEntry.id)
+        .filter(
+            GateInwardEntry.is_deleted.is_(False),
+            GateInwardEntry.procurement_channel != "Government Tender",
+            InwardInvoice.invoice_type.in_(["MATERIAL", "MATERIAL_COST", "VENDOR_PAYABLE"]),
+            InwardInvoice.status != "FINALIZED",
+            func.coalesce(InwardInvoice.rate_per_kg, 0) <= Decimal("0.00"),
+        )
+        .scalar()
+        or 0
+    )
+
     return SupervisorDashboardOut(
         target_date=resolved_date,
         supervisor_id=current_user.id,
@@ -162,4 +210,23 @@ def get_supervisor_dashboard_summary(
         my_total_mandi_updates=my_total_mandi_updates,
         my_today_mandi_updates=my_today_mandi_updates,
         pending_mandi_update_count=pending_mandi_update,
+        pending_godown_unloading_count=godown_snap["pending_godown_unloading_count"],
+        today_godown_unloading_count=godown_snap["godown_unloaded_today_count"],
+        total_raw_paddy_available_kg=godown_snap["total_raw_paddy_available_kg"],
+        total_raw_paddy_available_bags=godown_snap["total_raw_paddy_available_bags"],
+        godown_stock_summary=[
+            SupervisorGodownStockItem(
+                godown_id=g["godown_id"],
+                godown_name=g["godown_name"],
+                capacity_kg=g["capacity_kg"],
+                available_kg=g["available_kg"],
+                available_bags=g["available_bags"],
+            )
+            for g in godown_snap["godowns"]
+        ],
+        running_milling_batches_count=int(running_milling),
+        today_completed_milling_batches_count=int(today_completed_milling),
+        unpacked_head_rice_kg=Decimal(str(unpacked_head)).quantize(Decimal("0.01")),
+        unpacked_broken_rice_kg=Decimal(str(unpacked_broken)).quantize(Decimal("0.01")),
+        pending_rate_entry_count=int(pending_rate_entry),
     )
