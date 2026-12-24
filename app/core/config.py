@@ -54,5 +54,8 @@ class Settings:
         "CLOUDINARY_ATTENDANCE_FOLDER", "kognos_crm/attendance_selfies"
     ).strip().strip("'").strip('"')
 
+    # Firebase Cloud Messaging (FCM) Settings
+    FIREBASE_SERVICE_ACCOUNT_JSON: str = os.getenv("FIREBASE_SERVICE_ACCOUNT_JSON", "").strip()
+
 
 settings = Settings()
