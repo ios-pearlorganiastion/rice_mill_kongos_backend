@@ -5,9 +5,28 @@ __pycache__/
 uploads/
 postman_collections/
 
-# Ignore all local development, testing, generator, and personal scripts
-# while keeping core database seeders tracked
-scripts/*
-!scripts/__init__.py
-!scripts/seed.py
-!scripts/seed_all_roles.py
+# Ignore only scripts containing personal emails, names, or server IPs
+scripts/__pycache__/
+scripts/__init.py
+scripts/fix_gaurav_gateguard.py
+scripts/generate_appointments_postman_collection.py
+scripts/generate_post_gateguard_frontend_doc.py
+scripts/seed_admin_abhishek.py
+scripts/seed_admin_rohit.py
+scripts/seed_admin_shekhar.py
+scripts/seed_checker_gaurav.py
+scripts/seed_gateguard_gaurav.py
+scripts/seed_hr_saloni.py
+scripts/seed_supervisor_lavi.py
+scripts/seed_weighbridge_salauddin.py
+scripts/test_appointment_reschedule_flow.py
+scripts/test_attendance_3shifts_8hr.py
+scripts/test_attendance_daily_12pm_cycle.py
+scripts/test_attendance_selfie_gps.py
+scripts/test_checker_and_admin_qc.py
+scripts/test_gate_guard_dashboard_and_crud.py
+scripts/test_inward_complete_flow.py
+scripts/test_inward_tokens_dropdown.py
+scripts/test_supervisor_dashboard.py
+scripts/test_weighbridge_dashboard.py
+scripts/verify_gaurav_login.py
