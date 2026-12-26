@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.accounts.models import PartyAccount
 from app.accounts.service import accounts_finance_service
+from app.notifications.service import notification_service
 from app.dispatch.models import (
     DispatchAllocation,
     DispatchRecord,
@@ -82,6 +83,14 @@ class DispatchService:
         order.total_amount = total_amt.quantize(Decimal("0.01"))
         db.commit()
         db.refresh(order)
+        notification_service.notify_roles_safe(
+            db,
+            roles=["sales_dispatch_incharge", "packaging"],
+            title="New Sales Order Created",
+            body=f"Order {order.order_number} for {buyer.name}: {order.total_weight_kg} kg (Rs {order.total_amount}).",
+            notification_type="SALES_ORDER_CREATED",
+            data={"sales_order_id": order.id, "order_number": order.order_number},
+        )
         return order
 
     def list_sales_orders(self, db: Session, buyer_id: Optional[int] = None, status: Optional[str] = None) -> list[SalesOrder]:
@@ -246,6 +255,14 @@ class DispatchService:
         order.updated_by = user_id
         db.commit()
         db.refresh(disp)
+        notification_service.notify_roles_safe(
+            db,
+            roles=["accounts", "owner"],
+            title="Dispatch Finalized & Invoiced",
+            body=f"Dispatch {disp.dispatch_number} ({disp.vehicle_number}) finalized. Sales Invoice #{disp.sales_invoice_id} created.",
+            notification_type="DISPATCH_FINALIZED",
+            data={"dispatch_id": disp.id, "dispatch_number": disp.dispatch_number, "sales_invoice_id": disp.sales_invoice_id},
+        )
         return disp
 
     def list_dispatches(self, db: Session, status: Optional[str] = None) -> list[DispatchRecord]:

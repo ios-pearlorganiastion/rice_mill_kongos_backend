@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.models import User
 from app.core.uploads import upload_image_to_cloudinary
+from app.notifications.service import notification_service
 from app.staff.gate_guard.models import GateInwardEntry
 from app.staff.weighbridge.models import WeighmentRecord
 from app.staff.inward.models import (
@@ -309,6 +310,15 @@ class InwardWorkflowService:
             self._sync_material_invoice_if_exists(db, entry)
 
         db.commit()
+        if qc_rec.is_flagged:
+            notification_service.notify_roles_safe(
+                db,
+                roles=["admin", "owner", "supervisor"],
+                title="QC Flagged Alert",
+                body=f"{entry.vehicle_number} ({entry.gate_token}) flagged during {stage}: {qc_rec.flag_reason or 'Quality threshold'}",
+                notification_type="QC_FLAGGED",
+                data={"gate_token": entry.gate_token, "qc_id": qc_rec.id, "inward_id": entry.id},
+            )
         return qc_rec
 
     def get_quality_summary(self, db: Session, token: str) -> QualityCheckSummaryOut:
@@ -495,6 +505,15 @@ class InwardWorkflowService:
         self._log_qc_audit(db, qc_rec, user_id, "DECISION", "decision", old_decision, data.decision, data.reason)
         db.commit()
         db.refresh(qc_rec)
+        if data.decision != "APPROVED":
+            notification_service.notify_roles_safe(
+                db,
+                roles=["supervisor", "gate_guard", "admin", "owner"],
+                title=f"QC Decision: {data.decision}",
+                body=f"{entry.vehicle_number} ({entry.gate_token}) marked {data.decision}.",
+                notification_type="QC_DECISION",
+                data={"gate_token": entry.gate_token, "decision": data.decision, "inward_id": entry.id},
+            )
         return qc_rec
 
     # =========================================================================
@@ -585,6 +604,14 @@ class InwardWorkflowService:
         db.commit()
         db.refresh(unloading)
         db.refresh(inv1)
+        notification_service.notify_roles_safe(
+            db,
+            roles=["weighbridge"],
+            title="Godown Unloading Completed",
+            body=f"{entry.vehicle_number} ({entry.gate_token}) unloaded into {unloading.godown_number}. Ready for Tare Weight.",
+            notification_type="GODOWN_UNLOADED",
+            data={"gate_token": entry.gate_token, "godown_number": unloading.godown_number, "inward_id": entry.id},
+        )
         return unloading, inv1
 
     def get_godown_unloading_details(self, db: Session, token: str) -> GodownUnloadingOut:
@@ -659,6 +686,14 @@ class InwardWorkflowService:
         db.commit()
         db.refresh(weigh_rec)
         db.refresh(inv2)
+        notification_service.notify_roles_safe(
+            db,
+            roles=["supervisor", "accounts"],
+            title="Tare Weighment & Draft Invoice Ready",
+            body=f"{entry.vehicle_number} ({entry.gate_token}) tare recorded. Ready for rate entry & settlement.",
+            notification_type="TARE_WEIGHED",
+            data={"gate_token": entry.gate_token, "invoice_id": inv2.id, "inward_id": entry.id},
+        )
         return weigh_rec, inv2
 
     def _recalculate_material_invoice(self, db: Session, entry: GateInwardEntry, inv: InwardInvoice) -> None:
@@ -1047,6 +1082,17 @@ class InwardWorkflowService:
 
         entry.status = "INWARD_COMPLETED"
         db.commit()
+        fin_roles = ["godown_incharge"]
+        if is_private:
+            fin_roles.append("accounts")
+        notification_service.notify_roles_safe(
+            db,
+            roles=fin_roles,
+            title="Inward Settlement Finalized",
+            body=f"{entry.vehicle_number} ({entry.gate_token}) finalized and stocked into Godown.",
+            notification_type="SETTLEMENT_FINALIZED",
+            data={"gate_token": entry.gate_token, "lots_created": len(created_lots), "bills_created": len(created_bills)},
+        )
         return {
             "status": "success",
             "message": "Inward settlement finalized successfully.",

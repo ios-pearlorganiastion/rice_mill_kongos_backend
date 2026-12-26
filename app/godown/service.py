@@ -6,6 +6,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.godown.models import Godown, GodownStockMovement, PaddyLot
+from app.notifications.service import notification_service
 from app.staff.inward.models import InwardGodownUnloading, InwardInvoice
 
 
@@ -269,6 +270,14 @@ class GodownService:
         )
         db.commit()
         db.refresh(new_lot)
+        notification_service.notify_roles_safe(
+            db,
+            roles=["godown_incharge", "supervisor"],
+            title="Inter-Godown Stock Transfer",
+            body=f"Transferred {qty} kg ({bags} bags) from {lot.lot_number} to {target.name} ({new_lot.lot_number}).",
+            notification_type="GODOWN_TRANSFER",
+            data={"lot_id": new_lot.id, "lot_number": new_lot.lot_number, "target_godown_id": target.id},
+        )
         return new_lot
 
     def adjust_stock(self, db: Session, data: dict, user_id: int) -> PaddyLot:

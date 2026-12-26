@@ -297,5 +297,28 @@ class NotificationService:
         db.commit()
         return int(updated)
 
+    def notify_roles_safe(
+        self,
+        db: Session,
+        *,
+        roles: list[str],
+        title: str,
+        body: str,
+        notification_type: str,
+        data: Optional[dict[str, Any]] = None,
+    ) -> None:
+        """Fire-and-forget notification wrapper that never breaks the main business API."""
+        try:
+            self.send_push_to_roles(
+                db,
+                roles=roles,
+                title=title,
+                body=body,
+                notification_type=notification_type,
+                data=data,
+            )
+        except Exception as exc:
+            logger.warning("notify_roles_safe(%s) failed: %s", notification_type, exc)
+
 
 notification_service = NotificationService()

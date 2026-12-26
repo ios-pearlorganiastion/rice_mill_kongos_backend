@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.godown.models import Godown
 from app.milling.models import MillingBatch, MillingOutput
+from app.notifications.service import notification_service
 from app.packaging.models import (
     FinishedGoodsItem,
     FinishedStockBatch,
@@ -247,6 +248,14 @@ class PackagingService:
         )
         db.commit()
         db.refresh(batch)
+        notification_service.notify_roles_safe(
+            db,
+            roles=["sales_dispatch_incharge"],
+            title="New Finished Stock Packed",
+            body=f"Batch {batch.batch_number} ({fg.name}): {batch.total_bags} bags / {batch.net_weight_kg} kg ready for sales.",
+            notification_type="FINISHED_PACKED",
+            data={"batch_id": batch.id, "batch_number": batch.batch_number},
+        )
         return batch
 
     def list_batches(self, db: Session, finished_goods_id: Optional[int] = None, available_only: bool = False) -> list[FinishedStockBatch]:

@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.auth.models import User
 from app.core.barcode import generate_barcode_base64
 from app.godown.service import godown_service
+from app.notifications.service import notification_service
 from app.staff.base_service import StaffService
 from app.staff.gate_guard.models import GateInwardEntry
 from app.staff.gate_guard.service import GateInwardService
@@ -253,6 +254,17 @@ class WeighmentService:
         db.add(record)
         db.commit()
         db.refresh(record)
+        roles_to_notify = ["supervisor", "godown_incharge"]
+        if entry.procurement_channel != "Government Tender":
+            roles_to_notify.append("checker")
+        notification_service.notify_roles_safe(
+            db,
+            roles=roles_to_notify,
+            title="Gross Weight Recorded",
+            body=f"{entry.vehicle_number} ({entry.gate_token}) gross weighed: {record.gross_weight} kg.",
+            notification_type="GROSS_WEIGHED",
+            data={"gate_token": entry.gate_token, "vehicle_number": entry.vehicle_number, "inward_id": entry.id},
+        )
         return record
 
     def record_tare_weighment(
@@ -349,6 +361,14 @@ class WeighmentService:
 
         db.commit()
         db.refresh(record)
+        notification_service.notify_roles_safe(
+            db,
+            roles=["supervisor", "accounts"],
+            title="Tare Weight Recorded",
+            body=f"{entry.vehicle_number} ({entry.gate_token}) tare weighed. Net: {record.net_weight_kg} kg.",
+            notification_type="TARE_WEIGHED",
+            data={"gate_token": entry.gate_token, "vehicle_number": entry.vehicle_number, "inward_id": entry.id},
+        )
         return record
 
     def get_by_id(self, db: Session, record_id: int) -> WeighmentRecord:
@@ -430,6 +450,14 @@ class WeighmentService:
 
         db.commit()
         db.refresh(record)
+        notification_service.notify_roles_safe(
+            db,
+            roles=["admin", "owner"],
+            title=f"Weighment Discrepancy {action_upper}",
+            body=f"Weighment record #{record.id} ({record.gate_token}) discrepancy {action_upper.lower()}.",
+            notification_type="WEIGHMENT_DISCREPANCY",
+            data={"gate_token": record.gate_token, "record_id": record.id},
+        )
         return record
 # getslip api
     def get_slip(self, db: Session, identifier: str) -> WeighbridgeSlipOut:
@@ -684,6 +712,14 @@ class WeighmentService:
         db.commit()
         db.refresh(inward_entry)
         db.refresh(weighment_rec)
+        notification_service.notify_roles_safe(
+            db,
+            roles=["gate_guard", "supervisor"],
+            title="Truck Registered at Weighbridge",
+            body=f"Vehicle {inward_entry.vehicle_number} ({inward_entry.gate_token}) gross weighed ({gross_wt} kg). Pending Gate Guard verification.",
+            notification_type="WEIGHBRIDGE_REGISTERED",
+            data={"gate_token": inward_entry.gate_token, "vehicle_number": inward_entry.vehicle_number, "inward_id": inward_entry.id},
+        )
 
         return WeighbridgeInwardRegisterOut(
             inward_id=inward_entry.id,
@@ -863,6 +899,14 @@ class WeighmentService:
 
         db.commit()
         db.refresh(entry)
+        notification_service.notify_roles_safe(
+            db,
+            roles=["weighbridge", "godown_incharge"],
+            title="Mandi Details Updated",
+            body=f"Mandi '{entry.mandi_name}' updated for {entry.vehicle_number} ({entry.gate_token}).",
+            notification_type="MANDI_UPDATED",
+            data={"gate_token": entry.gate_token, "vehicle_number": entry.vehicle_number, "inward_id": entry.id},
+        )
 
         return SupervisorMandiUpdateOut(
             inward_id=entry.id,

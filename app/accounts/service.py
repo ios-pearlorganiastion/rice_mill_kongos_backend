@@ -5,6 +5,7 @@ from typing import Optional
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.notifications.service import notification_service
 from app.accounts.models import (
     BankAccount,
     BankTransaction,
@@ -420,6 +421,14 @@ class AccountsFinanceService:
         voucher.journal_entry_id = je.id
         db.commit()
         db.refresh(voucher)
+        notification_service.notify_roles_safe(
+            db,
+            roles=["owner"],
+            title="Vendor / Farmer Payment Recorded",
+            body=f"Payment {voucher.voucher_number} of Rs {voucher.amount} to {party.name} via {mode}.",
+            notification_type="PAYMENT_POSTED",
+            data={"voucher_id": voucher.id, "voucher_number": voucher.voucher_number, "party_id": party.id},
+        )
         return voucher
 
     def list_payment_vouchers(self, db: Session, category: Optional[str] = None, party_id: Optional[int] = None) -> list[PaymentVoucher]:
@@ -620,6 +629,14 @@ class AccountsFinanceService:
 
         db.commit()
         db.refresh(rv)
+        notification_service.notify_roles_safe(
+            db,
+            roles=["owner", "sales_dispatch_incharge"],
+            title="Buyer Payment Received",
+            body=f"Receipt {rv.receipt_number} of Rs {rv.amount} received via {rv.payment_mode}.",
+            notification_type="RECEIPT_POSTED",
+            data={"receipt_id": rv.id, "receipt_number": rv.receipt_number, "buyer_id": rv.buyer_id},
+        )
         return rv
 
     def _apply_settlement(

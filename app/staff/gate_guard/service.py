@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.auth.models import User
 from app.core.barcode import generate_barcode_base64, generate_barcode_svg_bytes
 from app.godown.service import godown_service
+from app.notifications.service import notification_service
 from app.staff.base_service import StaffService
 from app.staff.gate_guard.models import GateGuardProfile, GateInwardEntry
 from app.staff.gate_guard.schemas import (
@@ -125,6 +126,14 @@ class GateInwardService:
         db.add(entry)
         db.commit()
         db.refresh(entry)
+        notification_service.notify_roles_safe(
+            db,
+            roles=["weighbridge", "supervisor"],
+            title="New Truck at Gate",
+            body=f"Vehicle {entry.vehicle_number} ({entry.gate_token}) entered under {entry.procurement_channel}.",
+            notification_type="GATE_ENTRY",
+            data={"gate_token": entry.gate_token, "vehicle_number": entry.vehicle_number, "inward_id": entry.id},
+        )
         return entry
 
     def get_by_id(self, db: Session, entry_id: int) -> GateInwardEntry:
@@ -407,6 +416,14 @@ class GateInwardService:
 
         db.commit()
         db.refresh(entry)
+        notification_service.notify_roles_safe(
+            db,
+            roles=["weighbridge", "supervisor"],
+            title="Gate Entry Verified",
+            body=f"Vehicle {entry.vehicle_number} ({entry.gate_token}) verified at gate.",
+            notification_type="GATE_ENTRY",
+            data={"gate_token": entry.gate_token, "vehicle_number": entry.vehicle_number, "inward_id": entry.id},
+        )
 
         # Retrieve gross weight from linked weighment record
         gross_wt = None

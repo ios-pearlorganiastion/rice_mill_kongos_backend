@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.attendance.models import AttendanceShift
 from app.auth.models import User
 from app.godown.service import godown_service
+from app.notifications.service import notification_service
 from app.milling.models import (
     MillingBatch,
     MillingBatchInput,
@@ -109,6 +110,14 @@ class MillingService:
 
         db.commit()
         db.refresh(batch)
+        notification_service.notify_roles_safe(
+            db,
+            roles=["godown_incharge"],
+            title="Paddy Issued to Milling",
+            body=f"Milling Batch {batch.batch_number} started with {batch.input_paddy_kg} kg FIFO paddy.",
+            notification_type="MILLING_STARTED",
+            data={"batch_id": batch.id, "batch_number": batch.batch_number},
+        )
         return batch
 
     def complete_batch(self, db: Session, batch_id: int, outputs: list[dict], user_id: int) -> MillingBatch:
@@ -156,6 +165,14 @@ class MillingService:
 
         db.commit()
         db.refresh(batch)
+        notification_service.notify_roles_safe(
+            db,
+            roles=["packaging", "supervisor"],
+            title="Milling Batch Completed",
+            body=f"Batch {batch.batch_number} completed. Head Rice recovery: {batch.head_rice_recovery_percent}%. Ready for packing.",
+            notification_type="MILLING_COMPLETED",
+            data={"batch_id": batch.id, "batch_number": batch.batch_number},
+        )
         return batch
 
     def list_batches(

@@ -8,6 +8,7 @@ from fastapi import UploadFile
 from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 
+from app.notifications.service import notification_service
 from app.attendance.models import (
     AttendanceAuditLog,
     AttendanceQRLocation,
@@ -1159,4 +1160,12 @@ def submit_statement_to_accounts(db: Session, hr_user: User, statement_id: int) 
     statement.submitted_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(statement)
+    notification_service.notify_roles_safe(
+        db,
+        roles=["accounts"],
+        title="Monthly Attendance Statement Submitted",
+        body=f"HR submitted attendance statement '{statement.title}' ({statement.month:02d}/{statement.year}) for payroll.",
+        notification_type="HR_STATEMENT_SUBMITTED",
+        data={"statement_id": statement.id, "month": statement.month, "year": statement.year},
+    )
     return statement
