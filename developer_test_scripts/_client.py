@@ -19,7 +19,11 @@ DEMO_CREDENTIALS = {
 
 
 def login_role(client: httpx.Client, role: str) -> dict:
-    email, password = DEMO_CREDENTIALS[role]
+    default_email, default_password = DEMO_CREDENTIALS[role]
+    env_key = role.upper()
+    email = os.getenv(f"TEST_EMAIL_{env_key}", default_email).strip()
+    password = os.getenv(f"TEST_PASSWORD_{env_key}", default_password)
+
     resp = client.post(
         f"{BASE_URL}/auth/login",
         json={"email": email, "password": password},
@@ -27,6 +31,21 @@ def login_role(client: httpx.Client, role: str) -> dict:
     )
     assert resp.status_code == 200, f"[{role}] Login failed: {resp.status_code} {resp.text}"
     data = resp.json()
+
     token = data.get("access_token")
-    assert token, f"[{role}] Missing access_token in login response"
+    if not token:
+        otp = data.get("otp") or os.getenv("TEST_OTP")
+        assert otp, (
+            f"[{role}] /auth/login did not return access_token or otp; "
+            "set TEST_OTP or ensure staging returns otp in /auth/login response"
+        )
+        otp_resp = client.post(
+            f"{BASE_URL}/auth/verify-otp",
+            json={"email": data.get("email") or email, "otp": str(otp)},
+            timeout=20.0,
+        )
+        assert otp_resp.status_code == 200, f"[{role}] OTP verify failed: {otp_resp.status_code} {otp_resp.text}"
+        token = otp_resp.json().get("access_token")
+
+    assert token, f"[{role}] Missing access_token after login/verify-otp"
     return {"Authorization": f"Bearer {token}"}

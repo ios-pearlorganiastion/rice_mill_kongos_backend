@@ -34,7 +34,6 @@ def upgrade() -> None:
         sa.Column("is_deleted", sa.Boolean(), nullable=False, server_default=sa.text("false")),
         sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
-        sa.UniqueConstraint("fcm_token"),
     )
     op.create_index("ix_user_fcm_tokens_user_id", "user_fcm_tokens", ["user_id"], unique=False)
     op.create_index("ix_user_fcm_tokens_fcm_token", "user_fcm_tokens", ["fcm_token"], unique=True)
