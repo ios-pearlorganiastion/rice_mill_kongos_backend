@@ -1,5 +1,11 @@
 import os
+import sys
+from pathlib import Path
 import httpx
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
 
 BASE_URL = os.getenv("BASE_URL", "http://127.0.0.1:8000").rstrip("/")
 
@@ -18,6 +24,21 @@ DEMO_CREDENTIALS = {
 }
 
 
+def _read_otp_from_local_db(email: str) -> str | None:
+    try:
+        from app.core.database import SessionLocal
+        from app.auth.models import User
+
+        db = SessionLocal()
+        try:
+            user = db.query(User).filter(User.email == email).first()
+            return user.otp if user else None
+        finally:
+            db.close()
+    except Exception:
+        return None
+
+
 def login_role(client: httpx.Client, role: str) -> dict:
     default_email, default_password = DEMO_CREDENTIALS[role]
     env_key = role.upper()
@@ -34,14 +55,14 @@ def login_role(client: httpx.Client, role: str) -> dict:
 
     token = data.get("access_token")
     if not token:
-        otp = data.get("otp") or os.getenv("TEST_OTP")
+        target_email = data.get("email") or email
+        otp = data.get("otp") or _read_otp_from_local_db(target_email) or os.getenv("TEST_OTP")
         assert otp, (
-            f"[{role}] /auth/login did not return access_token or otp; "
-            "set TEST_OTP or ensure staging returns otp in /auth/login response"
+            f"[{role}] Could not obtain OTP for '{target_email}' from response, local users.otp, or TEST_OTP."
         )
         otp_resp = client.post(
             f"{BASE_URL}/auth/verify-otp",
-            json={"email": data.get("email") or email, "otp": str(otp)},
+            json={"email": target_email, "otp": str(otp)},
             timeout=20.0,
         )
         assert otp_resp.status_code == 200, f"[{role}] OTP verify failed: {otp_resp.status_code} {otp_resp.text}"

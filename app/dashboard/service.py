@@ -57,8 +57,8 @@ class ManagementDashboardService:
                 GateInwardEntry.status != "CANCELLED",
                 InwardInvoice.invoice_type.in_(["MATERIAL", "MATERIAL_COST", "VENDOR_PAYABLE"]),
                 InwardInvoice.status == "FINALIZED",
-                InwardInvoice.approved_at >= day_start,
-                InwardInvoice.approved_at < day_end,
+                InwardInvoice.finalized_at >= day_start,
+                InwardInvoice.finalized_at < day_end,
             )
             .scalar()
             or 0
@@ -69,7 +69,7 @@ class ManagementDashboardService:
 
         # 3. Quality Deductions & Avg Moisture
         total_bata = (
-            db.query(func.coalesce(func.sum(InwardQualityCheck.bata_deduction_kg), 0))
+            db.query(func.coalesce(func.sum(InwardQualityCheck.bata_kg), 0))
             .filter(InwardQualityCheck.is_deleted.is_(False))
             .scalar()
             or 0

@@ -990,15 +990,39 @@ def hr_get_live_dashboard(db: Session, target_date: date) -> dict:
         if r.status == "ON_DUTY":
             shift_buckets[sid]["on_duty_count"] += 1
 
-    pending_kyc = (
-        db.query(User)
-        .filter(
-            User.is_deleted.is_(False),
-            User.is_active.is_(True),
-            or_(User.aadhar_card.is_(None), User.pan_card.is_(None)),
+    from app.staff.accounts.models import AccountsProfile
+    from app.staff.checker.models import CheckerProfile
+    from app.staff.gate_guard.models import GateGuardProfile
+    from app.staff.godown_incharge.models import GodownInchargeProfile
+    from app.staff.hr.models import HRProfile
+    from app.staff.packaging.models import PackagingProfile
+    from app.staff.sales_dispatch_incharge.models import SalesDispatchInchargeProfile
+    from app.staff.supervisor.models import SupervisorProfile
+    from app.staff.weighbridge.models import WeighbridgeProfile
+
+    pending_kyc = 0
+    for profile_cls in (
+        AccountsProfile,
+        CheckerProfile,
+        GateGuardProfile,
+        GodownInchargeProfile,
+        HRProfile,
+        PackagingProfile,
+        SalesDispatchInchargeProfile,
+        SupervisorProfile,
+        WeighbridgeProfile,
+    ):
+        pending_kyc += (
+            db.query(profile_cls)
+            .join(User, profile_cls.user_id == User.id)
+            .filter(
+                User.is_deleted.is_(False),
+                User.is_active.is_(True),
+                profile_cls.is_deleted.is_(False),
+                or_(profile_cls.aadhar_image.is_(None), profile_cls.pan_card_image.is_(None)),
+            )
+            .count()
         )
-        .count()
-    )
     draft_stmts = (
         db.query(MonthlyAttendanceStatement)
         .filter(MonthlyAttendanceStatement.status == "DRAFT")

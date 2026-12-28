@@ -237,7 +237,7 @@ class StaffService:
                 password_hash=hash_password(password),
                 role_id=role.id,
                 mobile=mobile,
-                otp="123456",
+                otp=None,
                 must_change_password=True,
                 created_by=created_by,
             )

@@ -33,9 +33,9 @@ def main():
             "/attendance/dashboard",
             "/attendance/hr/dashboard",
             "/attendance/hr/shifts",
-            "/attendance/hr/locations",
+            "/attendance/hr/qr-locations",
             "/attendance/hr/records",
-            "/attendance/hr/statements",
+            "/attendance/accounts/statements",
         ]:
             r = client.get(f"{BASE_URL}{path}", headers=h_hr)
             assert r.status_code == 200, f"{path} failed: {r.status_code} {r.text}"

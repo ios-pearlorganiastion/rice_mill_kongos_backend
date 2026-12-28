@@ -45,7 +45,7 @@ def main():
 
         # 4. Gate Inward Entries: Private + Government Tender
         r_e1 = client.post(
-            f"{BASE_URL}/gate/inward/entries",
+            f"{BASE_URL}/staff/gate_guard/inward",
             headers=h_gg,
             json={
                 "vehicle_number": veh_priv,
@@ -60,7 +60,7 @@ def main():
         tok_priv = r_e1.json()["gate_token"]
 
         r_e2 = client.post(
-            f"{BASE_URL}/gate/inward/entries",
+            f"{BASE_URL}/staff/gate_guard/inward",
             headers=h_gg,
             json={
                 "vehicle_number": veh_govt,
@@ -77,14 +77,14 @@ def main():
         # 5. Gross Weight + Unloading into target godown_id
         for tok, gross, bags in [(tok_priv, 15000, 150), (tok_govt, 12000, 120)]:
             rg = client.post(
-                f"{BASE_URL}/staff/weighbridge/gross-weight",
+                f"{BASE_URL}/staff/weighbridge/operations/gross-weighment",
                 headers=h_wb,
                 json={"gate_token": tok, "gross_weight": gross},
             )
             assert rg.status_code in (200, 201), rg.text
 
             ru = client.post(
-                f"{BASE_URL}/inward/{tok}/unloading",
+                f"{BASE_URL}/inward/{tok}/godown-unloading",
                 headers=h_sup,
                 json={"godown_id": raw_godown_id, "high_let_bags": bags, "low_let_bags": 0},
             )
@@ -99,40 +99,40 @@ def main():
 
         # 7. Quality Check on Private token only
         rqc = client.post(
-            f"{BASE_URL}/inward/{tok_priv}/quality-check",
+            f"{BASE_URL}/inward/{tok_priv}/final-qc",
             headers=h_chk,
-            json={"qc_stage": "FINAL_QC", "moisture_percent": 16.0, "sample_ratios": [68.0, 70.0], "bata_deduction_kg": 200},
+            json={"moisture_percent": 16.0, "product_ratio_percent": 69.0, "bata_kg": 200},
         )
         assert rqc.status_code in (200, 201), rqc.text
 
         # 8. Tare Weight for both
         for tok, tare in [(tok_priv, 5000), (tok_govt, 4000)]:
             rt = client.post(
-                f"{BASE_URL}/inward/{tok}/tare-weight",
+                f"{BASE_URL}/inward/{tok}/tare-weighment",
                 headers=h_wb,
                 json={"tare_weight_kg": tare},
             )
             assert rt.status_code in (200, 201), rt.text
 
         # 9. Private finalization blocked without rate_per_kg, then succeeds after Supervisor sets rate
-        r_fail = client.post(f"{BASE_URL}/inward/{tok_priv}/finalize", headers=h_acc, json={})
+        r_fail = client.post(f"{BASE_URL}/inward/{tok_priv}/finalize-settlement", headers=h_acc, json={})
         assert r_fail.status_code == 400, f"Expected 400 without rate, got {r_fail.status_code}"
 
         r_invs = client.get(f"{BASE_URL}/inward/{tok_priv}/invoices", headers=h_sup)
         assert r_invs.status_code == 200, r_invs.text
         mat_inv = next(i for i in r_invs.json() if i["invoice_type"] in ("MATERIAL", "MATERIAL_COST", "VENDOR_PAYABLE"))
         r_rate = client.patch(
-            f"{BASE_URL}/inward/invoices/{mat_inv['id']}/override",
+            f"{BASE_URL}/inward/invoices/{mat_inv['id']}/manual-override",
             headers=h_sup,
             json={"override_rate_per_kg": 24.0, "reason": "Market rate"},
         )
         assert r_rate.status_code == 200, r_rate.text
 
-        r_fin_priv = client.post(f"{BASE_URL}/inward/{tok_priv}/finalize", headers=h_acc, json={"approval_notes": "Approved"})
+        r_fin_priv = client.post(f"{BASE_URL}/inward/{tok_priv}/finalize-settlement", headers=h_acc, json={"approval_notes": "Approved"})
         assert r_fin_priv.status_code == 200, r_fin_priv.text
 
         # Govt Tender finalizes without rate_per_kg and creates NO fake Farmer PurchaseBill
-        r_fin_govt = client.post(f"{BASE_URL}/inward/{tok_govt}/finalize", headers=h_acc, json={"approval_notes": "Govt stock"})
+        r_fin_govt = client.post(f"{BASE_URL}/inward/{tok_govt}/finalize-settlement", headers=h_acc, json={"approval_notes": "Govt stock"})
         assert r_fin_govt.status_code == 200, r_fin_govt.text
         assert r_fin_govt.json().get("created_purchase_bills", []) == []
         print("[OK] Private & Govt Tender finalization + Godown auto-stock verified")
