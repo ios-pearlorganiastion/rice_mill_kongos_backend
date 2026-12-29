@@ -46,7 +46,7 @@ def login_role(client: httpx.Client, role: str) -> dict:
     password = os.getenv(f"TEST_PASSWORD_{env_key}", default_password)
 
     resp = client.post(
-        f"{BASE_URL}/auth/login",
+        f"{BASE_URL}/auth/direct-login",
         json={"email": email, "password": password},
         timeout=20.0,
     )
