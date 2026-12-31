@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Optional
 
@@ -55,6 +55,9 @@ class DispatchCreate(BaseModel):
     driver_name: Optional[str] = None
     driver_phone: Optional[str] = None
     transporter_name: Optional[str] = None
+    source_godown_id: Optional[int] = None
+    payment_mode: Optional[str] = None  # CASH, UPI, RTGS, NEFT, IMPS, CHEQUE, CREDIT
+    advance_paid_amount: Decimal = Field(ge=0, default=Decimal("0.00"))
     notes: Optional[str] = None
 
 
@@ -90,6 +93,74 @@ class DispatchOut(BaseModel):
     gross_weight_kg: Optional[Decimal] = None
     net_weight_kg: Optional[Decimal] = None
     sales_invoice_id: Optional[int] = None
+    source_godown_id: Optional[int] = None
+    payment_mode: Optional[str] = None
+    advance_paid_amount: Decimal = Decimal("0.00")
+    pending_amount: Decimal = Decimal("0.00")
+    payment_status: str = "UNPAID"
+    godown_verified_by: Optional[int] = None
+    godown_verified_at: Optional[datetime] = None
+    weighbridge_verified_by: Optional[int] = None
+    weighbridge_verified_at: Optional[datetime] = None
+    accounts_verified_by: Optional[int] = None
+    accounts_verified_at: Optional[datetime] = None
+    verification_notes: Optional[str] = None
+    gate_pass_number: Optional[str] = None
+    gate_pass_issued_at: Optional[datetime] = None
+    gate_exit_verified_by: Optional[int] = None
+    gate_exit_at: Optional[datetime] = None
+    gate_exit_remarks: Optional[str] = None
     status: str
     notes: Optional[str] = None
     allocations: list[DispatchAllocationOut] = []
+
+
+class DispatchVerifyRequest(BaseModel):
+    notes: Optional[str] = None
+
+
+class DispatchAccountsVerifyRequest(BaseModel):
+    payment_mode: Optional[str] = None  # CASH, UPI, RTGS, NEFT, IMPS, CHEQUE, CREDIT
+    advance_paid_amount: Optional[Decimal] = Field(default=None, ge=0)
+    credit_approved: bool = False
+    notes: Optional[str] = None
+
+
+class DispatchGateExitRequest(BaseModel):
+    remarks: Optional[str] = None
+
+
+class OutboundGatePassOut(BaseModel):
+    dispatch_id: int
+    dispatch_number: str
+    loading_slip_number: str
+    gate_pass_number: str
+    gate_pass_issued_at: Optional[datetime] = None
+    barcode_data: str
+    barcode_image: str
+    sales_order_id: int
+    order_number: Optional[str] = None
+    buyer_id: int
+    buyer_name: Optional[str] = None
+    buyer_phone: Optional[str] = None
+    buyer_address: Optional[str] = None
+    source_godown_id: Optional[int] = None
+    source_godown_name: Optional[str] = None
+    vehicle_number: str
+    driver_name: Optional[str] = None
+    driver_phone: Optional[str] = None
+    transporter_name: Optional[str] = None
+    total_bags: int = 0
+    total_weight_kg: Decimal = Decimal("0.00")
+    total_order_amount: Decimal = Decimal("0.00")
+    payment_mode: Optional[str] = None
+    advance_paid_amount: Decimal = Decimal("0.00")
+    pending_amount: Decimal = Decimal("0.00")
+    payment_status: str = "UNPAID"
+    tare_weight_kg: Optional[Decimal] = None
+    gross_weight_kg: Optional[Decimal] = None
+    net_weight_kg: Optional[Decimal] = None
+    lr_number: Optional[str] = None
+    status: str
+    gate_exit_verified_by: Optional[int] = None
+    gate_exit_at: Optional[datetime] = None

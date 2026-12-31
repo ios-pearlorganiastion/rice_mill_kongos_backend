@@ -1,11 +1,14 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Optional
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.accounts.models import PartyAccount
 from app.accounts.service import accounts_finance_service
+from app.core.barcode import generate_barcode_base64
+from app.godown.models import Godown
 from app.notifications.service import notification_service
 from app.dispatch.models import (
     DispatchAllocation,
@@ -109,6 +112,24 @@ class DispatchService:
             raise ValueError(f"Sales order is already in status {order.status}")
 
         d_date = data.get("dispatch_date") or date.today()
+        valid_modes = {"CASH", "UPI", "RTGS", "NEFT", "IMPS", "CHEQUE", "CREDIT"}
+        pay_mode = (data.get("payment_mode") or "").strip().upper() or None
+        if pay_mode and pay_mode not in valid_modes:
+            raise ValueError(f"Invalid payment_mode '{pay_mode}'. Allowed: {', '.join(sorted(valid_modes))}")
+
+        advance_paid = Decimal(str(data.get("advance_paid_amount") or 0)).quantize(Decimal("0.01"))
+        if advance_paid > order.total_amount:
+            raise ValueError(f"advance_paid_amount ({advance_paid}) cannot exceed order total_amount ({order.total_amount})")
+        pending_amt = (order.total_amount - advance_paid).quantize(Decimal("0.01"))
+        if pay_mode == "CREDIT" and advance_paid == Decimal("0.00"):
+            pay_status = "CREDIT_APPROVED"
+        elif pending_amt == Decimal("0.00") and order.total_amount > Decimal("0.00"):
+            pay_status = "PAID"
+        elif advance_paid > Decimal("0.00"):
+            pay_status = "PARTIAL"
+        else:
+            pay_status = "UNPAID"
+
         disp = DispatchRecord(
             dispatch_number=_next_num(db, DispatchRecord, "dispatch_number", "DSP", d_date),
             loading_slip_number=_next_num(db, DispatchRecord, "loading_slip_number", "LS", d_date),
@@ -118,6 +139,11 @@ class DispatchService:
             driver_name=data.get("driver_name"),
             driver_phone=data.get("driver_phone"),
             transporter_name=data.get("transporter_name"),
+            source_godown_id=data.get("source_godown_id"),
+            payment_mode=pay_mode,
+            advance_paid_amount=advance_paid,
+            pending_amount=pending_amt,
+            payment_status=pay_status,
             status="ALLOCATED",
             notes=data.get("notes"),
             created_by=user_id,
@@ -158,6 +184,9 @@ class DispatchService:
 
                 rem_kg = (rem_kg - take_kg).quantize(Decimal("0.01"))
                 rem_bags -= take_bags
+
+                if not disp.source_godown_id:
+                    disp.source_godown_id = b.godown_id
 
                 db.add(
                     DispatchAllocation(
@@ -270,6 +299,230 @@ class DispatchService:
         if status:
             q = q.filter(DispatchRecord.status == status.upper())
         return q.order_by(DispatchRecord.dispatch_date.desc(), DispatchRecord.id.desc()).all()
+
+    def _get_dispatch(self, db: Session, dispatch_id: int) -> DispatchRecord:
+        disp = db.query(DispatchRecord).filter(DispatchRecord.id == dispatch_id, DispatchRecord.is_deleted.is_(False)).first()
+        if not disp:
+            raise LookupError("Dispatch record not found")
+        return disp
+
+    def _append_note(self, existing: Optional[str], label: str, note: Optional[str]) -> Optional[str]:
+        if not note or not note.strip():
+            return existing
+        chunk = f"[{label}] {note.strip()}"
+        return f"{existing}\n{chunk}" if existing else chunk
+
+    def verify_godown_loading(self, db: Session, dispatch_id: int, user_id: int, notes: Optional[str] = None) -> DispatchRecord:
+        disp = self._get_dispatch(db, dispatch_id)
+        disp.godown_verified_by = user_id
+        disp.godown_verified_at = datetime.now(timezone.utc)
+        disp.verification_notes = self._append_note(disp.verification_notes, "GODOWN", notes)
+        disp.updated_by = user_id
+        db.commit()
+        db.refresh(disp)
+        notification_service.notify_roles_safe(
+            db,
+            roles=["weighbridge", "accounts", "sales_dispatch_incharge"],
+            title="Dispatch Loading Verified by Godown",
+            body=f"Truck {disp.vehicle_number} ({disp.dispatch_number}) loading verified by Godown/Packaging.",
+            notification_type="DISPATCH_GODOWN_VERIFIED",
+            data={"dispatch_id": disp.id, "dispatch_number": disp.dispatch_number, "vehicle_number": disp.vehicle_number},
+        )
+        return disp
+
+    def verify_weighbridge_load(self, db: Session, dispatch_id: int, user_id: int, notes: Optional[str] = None) -> DispatchRecord:
+        disp = self._get_dispatch(db, dispatch_id)
+        if disp.gross_weight_kg is None or disp.tare_weight_kg is None:
+            raise ValueError("Cannot verify weighbridge before tare_weight_kg and gross_weight_kg are recorded.")
+        disp.weighbridge_verified_by = user_id
+        disp.weighbridge_verified_at = datetime.now(timezone.utc)
+        disp.verification_notes = self._append_note(disp.verification_notes, "WEIGHBRIDGE", notes)
+        disp.updated_by = user_id
+        db.commit()
+        db.refresh(disp)
+        notification_service.notify_roles_safe(
+            db,
+            roles=["accounts", "sales_dispatch_incharge"],
+            title="Dispatch Weighment Verified",
+            body=f"Truck {disp.vehicle_number} ({disp.dispatch_number}) weighment verified. Net: {disp.net_weight_kg} kg.",
+            notification_type="DISPATCH_WEIGHBRIDGE_VERIFIED",
+            data={"dispatch_id": disp.id, "dispatch_number": disp.dispatch_number, "vehicle_number": disp.vehicle_number},
+        )
+        return disp
+
+    def verify_accounts_payment(self, db: Session, dispatch_id: int, data: dict, user_id: int) -> DispatchRecord:
+        disp = self._get_dispatch(db, dispatch_id)
+        order = disp.sales_order
+        valid_modes = {"CASH", "UPI", "RTGS", "NEFT", "IMPS", "CHEQUE", "CREDIT"}
+        if data.get("payment_mode"):
+            mode = data["payment_mode"].strip().upper()
+            if mode not in valid_modes:
+                raise ValueError(f"Invalid payment_mode '{mode}'. Allowed: {', '.join(sorted(valid_modes))}")
+            disp.payment_mode = mode
+
+        if data.get("advance_paid_amount") is not None:
+            adv = Decimal(str(data["advance_paid_amount"])).quantize(Decimal("0.01"))
+            if adv > order.total_amount:
+                raise ValueError(f"advance_paid_amount ({adv}) cannot exceed order total_amount ({order.total_amount})")
+            disp.advance_paid_amount = adv
+
+        pending_amt = (order.total_amount - (disp.advance_paid_amount or Decimal("0.00"))).quantize(Decimal("0.01"))
+        disp.pending_amount = max(Decimal("0.00"), pending_amt)
+
+        if data.get("credit_approved"):
+            disp.payment_status = "CREDIT_APPROVED"
+        elif disp.pending_amount == Decimal("0.00") and order.total_amount > Decimal("0.00"):
+            disp.payment_status = "PAID"
+        elif (disp.advance_paid_amount or Decimal("0.00")) > Decimal("0.00"):
+            disp.payment_status = "PARTIAL"
+        else:
+            disp.payment_status = "UNPAID"
+
+        disp.accounts_verified_by = user_id
+        disp.accounts_verified_at = datetime.now(timezone.utc)
+        disp.verification_notes = self._append_note(disp.verification_notes, "ACCOUNTS", data.get("notes"))
+        disp.updated_by = user_id
+        db.commit()
+        db.refresh(disp)
+        notification_service.notify_roles_safe(
+            db,
+            roles=["sales_dispatch_incharge", "owner"],
+            title="Dispatch Payment Verified",
+            body=f"Payment cleared ({disp.payment_status}) for {disp.vehicle_number} ({disp.dispatch_number}). Ready for Gate Pass.",
+            notification_type="DISPATCH_ACCOUNTS_VERIFIED",
+            data={"dispatch_id": disp.id, "dispatch_number": disp.dispatch_number, "payment_status": disp.payment_status},
+        )
+        return disp
+
+    def _format_gate_pass(self, db: Session, disp: DispatchRecord) -> dict:
+        order = disp.sales_order
+        buyer = order.buyer if order else None
+        godown_name = None
+        if disp.source_godown_id:
+            g = db.query(Godown).filter(Godown.id == disp.source_godown_id).first()
+            godown_name = g.name if g else None
+        gp_num = disp.gate_pass_number or ""
+        return {
+            "dispatch_id": disp.id,
+            "dispatch_number": disp.dispatch_number,
+            "loading_slip_number": disp.loading_slip_number,
+            "gate_pass_number": gp_num,
+            "gate_pass_issued_at": disp.gate_pass_issued_at,
+            "barcode_data": gp_num,
+            "barcode_image": generate_barcode_base64(gp_num) if gp_num else "",
+            "sales_order_id": disp.sales_order_id,
+            "order_number": order.order_number if order else None,
+            "buyer_id": order.buyer_id if order else 0,
+            "buyer_name": buyer.name if buyer else None,
+            "buyer_phone": buyer.phone if buyer else None,
+            "buyer_address": buyer.address if buyer else None,
+            "source_godown_id": disp.source_godown_id,
+            "source_godown_name": godown_name,
+            "vehicle_number": disp.vehicle_number,
+            "driver_name": disp.driver_name,
+            "driver_phone": disp.driver_phone,
+            "transporter_name": disp.transporter_name,
+            "total_bags": order.total_bags if order else 0,
+            "total_weight_kg": order.total_weight_kg if order else Decimal("0.00"),
+            "total_order_amount": order.total_amount if order else Decimal("0.00"),
+            "payment_mode": disp.payment_mode,
+            "advance_paid_amount": disp.advance_paid_amount,
+            "pending_amount": disp.pending_amount,
+            "payment_status": disp.payment_status,
+            "tare_weight_kg": disp.tare_weight_kg,
+            "gross_weight_kg": disp.gross_weight_kg,
+            "net_weight_kg": disp.net_weight_kg,
+            "lr_number": disp.lr_number,
+            "status": disp.status,
+            "gate_exit_verified_by": disp.gate_exit_verified_by,
+            "gate_exit_at": disp.gate_exit_at,
+        }
+
+    def issue_outbound_gate_pass(self, db: Session, dispatch_id: int, user_id: int) -> dict:
+        disp = self._get_dispatch(db, dispatch_id)
+        if disp.gate_pass_number:
+            return self._format_gate_pass(db, disp)
+
+        missing = []
+        if not disp.godown_verified_at:
+            missing.append("Godown/Packaging verification")
+        if not disp.weighbridge_verified_at:
+            missing.append("Weighbridge verification")
+        if not disp.accounts_verified_at:
+            missing.append("Accounts/Payment verification")
+        if missing:
+            raise ValueError(f"Cannot issue Gate Pass. Pending: {', '.join(missing)}.")
+
+        gp_date = disp.dispatch_date or date.today()
+        disp.gate_pass_number = _next_num(db, DispatchRecord, "gate_pass_number", "GP-OUT", gp_date)
+        disp.gate_pass_issued_at = datetime.now(timezone.utc)
+        if disp.status in {"ALLOCATED", "LOADING", "WEIGHED"}:
+            disp.status = "GATE_PASS_ISSUED"
+        disp.updated_by = user_id
+        db.commit()
+        db.refresh(disp)
+        notification_service.notify_roles_safe(
+            db,
+            roles=["gate_guard", "supervisor"],
+            title="Outbound Gate Pass Issued",
+            body=f"Gate Pass {disp.gate_pass_number} issued for {disp.vehicle_number}. Ready for exit verification.",
+            notification_type="OUTBOUND_GATE_PASS",
+            data={"dispatch_id": disp.id, "gate_pass_number": disp.gate_pass_number, "vehicle_number": disp.vehicle_number},
+        )
+        return self._format_gate_pass(db, disp)
+
+    def get_outbound_gate_pass(self, db: Session, dispatch_id: int) -> dict:
+        disp = self._get_dispatch(db, dispatch_id)
+        if not disp.gate_pass_number:
+            raise LookupError("Outbound Gate Pass has not been issued for this dispatch yet.")
+        return self._format_gate_pass(db, disp)
+
+    def list_outbound_exit_queue(self, db: Session, include_exited: bool = False) -> list[dict]:
+        q = db.query(DispatchRecord).filter(
+            DispatchRecord.is_deleted.is_(False),
+            DispatchRecord.gate_pass_number.is_not(None),
+        )
+        if not include_exited:
+            q = q.filter(DispatchRecord.gate_exit_at.is_(None))
+        rows = q.order_by(DispatchRecord.gate_pass_issued_at.desc(), DispatchRecord.id.desc()).all()
+        return [self._format_gate_pass(db, d) for d in rows]
+
+    def verify_gate_exit(self, db: Session, identifier: str, user_id: int, remarks: Optional[str] = None) -> dict:
+        clean = identifier.strip()
+        q = db.query(DispatchRecord).filter(DispatchRecord.is_deleted.is_(False))
+        if clean.isdigit():
+            disp = q.filter(DispatchRecord.id == int(clean)).first()
+        else:
+            disp = q.filter(
+                or_(
+                    DispatchRecord.gate_pass_number.ilike(clean),
+                    DispatchRecord.dispatch_number.ilike(clean),
+                    DispatchRecord.vehicle_number.ilike(clean),
+                )
+            ).order_by(DispatchRecord.id.desc()).first()
+        if not disp:
+            raise LookupError(f"Dispatch / Gate Pass '{identifier}' not found.")
+        if not disp.gate_pass_number:
+            raise ValueError("Cannot verify exit: Outbound Gate Pass has not been issued yet.")
+        if disp.gate_exit_at is not None:
+            raise ValueError(f"Truck '{disp.vehicle_number}' already exited under Gate Pass '{disp.gate_pass_number}'.")
+
+        disp.gate_exit_verified_by = user_id
+        disp.gate_exit_at = datetime.now(timezone.utc)
+        disp.gate_exit_remarks = remarks.strip() if remarks else None
+        disp.status = "EXITED"
+        disp.updated_by = user_id
+        db.commit()
+        db.refresh(disp)
+        notification_service.notify_roles_safe(
+            db,
+            roles=["owner", "accounts", "sales_dispatch_incharge"],
+            title="Outbound Truck Exited Gate",
+            body=f"Truck {disp.vehicle_number} ({disp.gate_pass_number}) exited mill gate after verification.",
+            notification_type="OUTBOUND_TRUCK_EXITED",
+            data={"dispatch_id": disp.id, "gate_pass_number": disp.gate_pass_number, "vehicle_number": disp.vehicle_number},
+        )
+        return self._format_gate_pass(db, disp)
 
 
 dispatch_service = DispatchService()

@@ -7,9 +7,13 @@ from app.auth.deps import require_roles
 from app.auth.models import User
 from app.core.database import get_db
 from app.dispatch.schemas import (
+    DispatchAccountsVerifyRequest,
     DispatchCreate,
+    DispatchGateExitRequest,
     DispatchOut,
+    DispatchVerifyRequest,
     DispatchWeighmentLRUpdate,
+    OutboundGatePassOut,
     SalesOrderCreate,
     SalesOrderOut,
 )
@@ -17,6 +21,7 @@ from app.dispatch.service import dispatch_service
 
 router = APIRouter(prefix="/dispatch", tags=["Sales Order & Dispatch"])
 DISPATCH_ROLES = ("sales_dispatch_incharge", "accounts", "admin", "owner")
+OUTBOUND_READ_ROLES = ("gate_guard", "godown_incharge", "packaging", "weighbridge", "supervisor", "sales_dispatch_incharge", "accounts", "admin", "owner")
 
 
 def _err(e: Exception) -> HTTPException:
@@ -108,3 +113,97 @@ def list_dispatches(
     _: User = Depends(require_roles(*DISPATCH_ROLES)),
 ):
     return dispatch_service.list_dispatches(db, status=status_filter)
+
+
+# ---------- Multi-Role Outbound Verification, Gate Pass & Gate Guard Exit ----------
+
+@router.post("/dispatches/{dispatch_id}/verify/godown", response_model=DispatchOut)
+def verify_dispatch_godown_loading(
+    dispatch_id: int,
+    payload: DispatchVerifyRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles("godown_incharge", "packaging", "supervisor", "admin", "owner")),
+):
+    """Godown/Packaging Incharge confirms bags & godown loaded onto the truck."""
+    try:
+        return dispatch_service.verify_godown_loading(db, dispatch_id, user.id, notes=payload.notes)
+    except (ValueError, LookupError) as e:
+        raise _err(e)
+
+
+@router.post("/dispatches/{dispatch_id}/verify/weighbridge", response_model=DispatchOut)
+def verify_dispatch_weighbridge(
+    dispatch_id: int,
+    payload: DispatchVerifyRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles("weighbridge", "supervisor", "admin", "owner")),
+):
+    """Weighbridge Operator confirms tare/gross/net weighment for outbound truck."""
+    try:
+        return dispatch_service.verify_weighbridge_load(db, dispatch_id, user.id, notes=payload.notes)
+    except (ValueError, LookupError) as e:
+        raise _err(e)
+
+
+@router.post("/dispatches/{dispatch_id}/verify/accounts", response_model=DispatchOut)
+def verify_dispatch_accounts_payment(
+    dispatch_id: int,
+    payload: DispatchAccountsVerifyRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles("accounts", "sales_dispatch_incharge", "admin", "owner")),
+):
+    """Accounts/Sales records payment mode, advance paid, pending balance, or credit approval."""
+    try:
+        return dispatch_service.verify_accounts_payment(db, dispatch_id, payload.model_dump(), user.id)
+    except (ValueError, LookupError) as e:
+        raise _err(e)
+
+
+@router.post("/dispatches/{dispatch_id}/gate-pass", response_model=OutboundGatePassOut)
+def issue_outbound_gate_pass(
+    dispatch_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles(*DISPATCH_ROLES)),
+):
+    """Generate Outbound Gate Pass + Barcode (requires Godown, Weighbridge, and Accounts verifications)."""
+    try:
+        return dispatch_service.issue_outbound_gate_pass(db, dispatch_id, user.id)
+    except (ValueError, LookupError) as e:
+        raise _err(e)
+
+
+@router.get("/dispatches/{dispatch_id}/gate-pass", response_model=OutboundGatePassOut)
+def get_outbound_gate_pass(
+    dispatch_id: int,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_roles(*OUTBOUND_READ_ROLES)),
+):
+    """View Outbound Gate Pass with buyer, truck, godown, payment summary, and barcode."""
+    try:
+        return dispatch_service.get_outbound_gate_pass(db, dispatch_id)
+    except (ValueError, LookupError) as e:
+        raise _err(e)
+
+
+@router.get("/outbound/exit-queue", response_model=list[OutboundGatePassOut])
+def list_outbound_exit_queue(
+    include_exited: bool = Query(default=False),
+    db: Session = Depends(get_db),
+    _: User = Depends(require_roles("gate_guard", "supervisor", "admin", "owner")),
+):
+    """Gate Guard queue of finished-goods trucks with issued Gate Passes awaiting exit verification."""
+    return dispatch_service.list_outbound_exit_queue(db, include_exited=include_exited)
+
+
+@router.post("/outbound/{identifier}/exit-verify", response_model=OutboundGatePassOut)
+def verify_outbound_truck_exit(
+    identifier: str,
+    payload: DispatchGateExitRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles("gate_guard", "supervisor", "admin", "owner")),
+):
+    """Gate Guard verifies Outbound Gate Pass (by ID, gate_pass_number, dispatch_number, or vehicle) and marks truck exited."""
+    try:
+        return dispatch_service.verify_gate_exit(db, identifier, user.id, remarks=payload.remarks)
+    except (ValueError, LookupError) as e:
+        raise _err(e)

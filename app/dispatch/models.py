@@ -1,13 +1,15 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import Date, ForeignKey, Integer, Numeric, String, Text
+from sqlalchemy import Date, DateTime, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.accounts.models import PartyAccount
+from app.auth.models import User
 from app.core.base_model import AuditMixin
 from app.core.database import Base
+from app.godown.models import Godown
 
 
 class SalesOrder(Base, AuditMixin):
@@ -61,10 +63,35 @@ class DispatchRecord(Base, AuditMixin):
     gross_weight_kg: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2), nullable=True)
     net_weight_kg: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2), nullable=True)
     sales_invoice_id: Mapped[Optional[int]] = mapped_column(ForeignKey("sales_invoices.id", ondelete="SET NULL"), nullable=True, index=True)
-    status: Mapped[str] = mapped_column(String(20), default="ALLOCATED", nullable=False, index=True)  # ALLOCATED, LOADING, WEIGHED, DISPATCHED, DELIVERED
+    source_godown_id: Mapped[Optional[int]] = mapped_column(ForeignKey("godowns.id", ondelete="SET NULL"), nullable=True, index=True)
+
+    # Payment snapshot (optional/additive — existing Accounts ReceiptVoucher flow unchanged)
+    payment_mode: Mapped[Optional[str]] = mapped_column(String(30), nullable=True)  # CASH, UPI, RTGS, NEFT, IMPS, CHEQUE, CREDIT
+    advance_paid_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
+    pending_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
+    payment_status: Mapped[str] = mapped_column(String(25), default="UNPAID", nullable=False, index=True)  # UNPAID, PARTIAL, PAID, CREDIT_APPROVED
+
+    # Multi-role verification checkpoints before outbound gate pass
+    godown_verified_by: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    godown_verified_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    weighbridge_verified_by: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    weighbridge_verified_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    accounts_verified_by: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    accounts_verified_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    verification_notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+    # Outbound Gate Pass & Gate Guard Exit Verification
+    gate_pass_number: Mapped[Optional[str]] = mapped_column(String(50), unique=True, nullable=True, index=True)
+    gate_pass_issued_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    gate_exit_verified_by: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    gate_exit_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    gate_exit_remarks: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+    status: Mapped[str] = mapped_column(String(25), default="ALLOCATED", nullable=False, index=True)  # ALLOCATED, LOADING, WEIGHED, GATE_PASS_ISSUED, DISPATCHED, EXITED, DELIVERED
     notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     sales_order: Mapped["SalesOrder"] = relationship()
+    source_godown: Mapped[Optional["Godown"]] = relationship(foreign_keys=[source_godown_id])
     allocations: Mapped[list["DispatchAllocation"]] = relationship(back_populates="dispatch", cascade="all, delete-orphan")
 
 
